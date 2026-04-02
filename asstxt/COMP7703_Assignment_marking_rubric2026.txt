@@ -1,0 +1,52 @@
+COMP7703 - Machine Learning
+Assignment 2026
+Marking Rubric
+Total Marks: 20
+Marks Criteria
+0 - Below acceptable Analysis has clear objectives and follows logical
+1 - Acceptable (the majority (>50%) of the progression. Important assumptions are stated.
+objectives, progression, assumptions and Decisions made about the analysis are clear and
+decisions are clear and reasonable) reasonable. Iteration and adaptation of the plan
+2 - Good based on experimental evidence are valuable.
+0 - Below acceptable Presentation is sufficient to make the work clear.
+1 - Acceptable (majority (>50%) of Important details such as labelling of axes,
+presentation is clear enough to feel that we specifying experimental details, parameter settings,
+understand what the student did) etc. are provided.
+2 - Good
+0 - Below acceptable (no results or output, or The report presents substantial, detailed results and
+entirely trivial) output from the techniques used. Well-documented
+1 - Below acceptable errors or failed experiments that lead to insight will
+2 - Marginal (majority (>50%) of results and be rewarded. Results and output demonstrates the
+output are incorrect, adds no value, doesn’t appropriate application of ML techniques to the data.
+match what is stated in the report)
+3 - Acceptable (majority (>50%) of results and
+output are correct, Only a small amount of
+work may be presented. Some important
+details may be missing. Some results and
+output may not add value or might not fully
+match what is stated in the report)
+4 - Good
+0 - Below acceptable The report has analysis, comments, interpretation of
+1 - Below acceptable results and discussion that explain the work clearly
+2 - Marginal and comprehensively. The comments and
+3 - Acceptable (majority (>50%) of comments discussion demonstrate deep understanding of ML
+and discussion are correct and demonstrate theory and/or practice.
+understanding of ML theory and/or practice)
+4 - Good
+0 - Negligible reflection The report includes reflection on your learning
+1 - Shallow/limited reflection during the completion of the assignment. Did your
+2 - Acceptable experiments/analysis help you to better understand
+3 - Good some concepts from the course? Can you connect
+4 - Excellent your work to lecture and/or practical class content?
+What do you understand differently now compared
+to before doing the assignment? If you encountered
+specific difficulties, what were they?
+0 - Trivial/negligible depth/complexity The report has a substantial amount of depth and
+1 - Low depth/complexity complexity. This can be in terms of the methods
+2 - Good/at expected level (ML methods applied, experiments carried out, or analysis or the
+applied to generate results comparable to results. It may also show a high degree of difficulty,
+depth seen in lectures and pracs during the originality and interesting ideas.
+course)
+3 - Good - some extra depth, complexity or
+originality
+4 - Excellent/exceeds expectations
