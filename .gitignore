@@ -20,3 +20,12 @@ rad.json
 *.flf
 #Test results file
 TestResults.xml
+
+SubmitFile/49109706_Assignment1.aux
+SubmitFile/49109706_Assignment1.fdb_latexmk
+SubmitFile/49109706_Assignment1.fls
+SubmitFile/49109706_Assignment1.log
+SubmitFile/49109706_Assignment1.synctex.gz
+SubmitFile/49109706_Assignment1.pdf
+
+note_COMP4702*
