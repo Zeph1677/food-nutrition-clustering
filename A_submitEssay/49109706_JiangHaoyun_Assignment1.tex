@@ -12,8 +12,8 @@
 \author{Haoyun Jiang \\ Student ID: 49109706 \\ \texttt{haoyun.jiang@student.uq.edu.au}}
 \date{\today}
 
-\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage,hyperref}
-\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage}
+\usepackage[hidelinks]{hyperref} % 只加载一次 hyperref，避免 option clash
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{geometry}
@@ -23,6 +23,7 @@
 
 % Header and Footer
 \pagestyle{fancy}
+\setlength{\headheight}{14pt} % 修复fancyhdr警告
 \lhead{\CourseCode\ \CourseName}
 \rhead{\Title}
 \cfoot{Page \thepage\ of \pageref{LastPage}}
