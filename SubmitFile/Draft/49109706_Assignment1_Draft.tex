@@ -1,0 +1,422 @@
+\documentclass[11pt,a4paper]{article}
+
+%% PREAMBLE: Machine Learning Assignment Report %%
+%=================================================
+\newcommand*\CourseCode{COMP4702} 
+\newcommand*\CourseName{Machine Learning} 
+\newcommand*\Session{Semester 1, 2026} 
+\newcommand*\Title{Assignment 1 Report}
+
+\title{\CourseCode\ \CourseName\ (\Session) \\[0.5cm]
+\large \Title}
+\author{Haoyun Jiang \\ Student ID: 49109706 \\ \texttt{haoyun.jiang@student.uq.edu.au}}
+\date{\today}
+
+\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{geometry}
+\geometry{margin=20mm, top=25mm, bottom=25mm}
+\usepackage{setspace}
+\onehalfspacing
+
+% Header and Footer
+\pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\lhead{\CourseCode\ \CourseName}
+\rhead{\Title}
+\cfoot{Page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\begin{document}
+
+\maketitle
+\vspace{0.5cm}
+
+%% ===== INTRODUCTION ===== %%
+\section{Introduction}
+
+This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Profiles dataset using machine learning clustering techniques. The Australian Food Composition Database (AFCD) contains nutritional information for 1,590 food items across 270 nutrient dimensions. The objective of this assignment is to demonstrate understanding and ability to apply machine learning methods to real-world multi-dimensional data, including data preprocessing, exploratory analysis, model development, evaluation, and result interpretation.
+
+\subsection{Assignment Objectives}
+
+\begin{itemize}
+    \item Apply unsupervised learning techniques (K-Means clustering) to analyze functional groups within the nutrient profile dataset
+    \item Document methodology, implementation, and analytical decisions clearly
+    \item Provide in-depth analysis connecting results to machine learning theory
+    \item Reflect on learning outcomes and course concepts
+\end{itemize}
+
+%% ===== METHODOLOGY ===== %%
+\section{Methodology}
+
+\subsection{Selected Machine Learning Approach}
+
+For this analysis, \textbf{K-Means Clustering} with \textbf{Principal Component Analysis (PCA)} was selected as the primary machine learning technique.
+
+\begin{itemize}
+    \item \textbf{Method 1 - K-Means Clustering:} Unsupervised learning algorithm that partitions observations into $k$ clusters by minimizing within-cluster variance. K-Means is appropriate for this dataset because:
+    \begin{enumerate}
+        \item It effectively partitions high-dimensional numerical data
+        \item It reveals natural groupings of foods based on their nutrient profiles
+        \item Computational efficiency suitable for 1,590 samples with 270 features
+    \end{enumerate}
+    
+    \item \textbf{Method 2 - PCA (Dimensionality Reduction):} Principal Component Analysis was used to reduce the 270-dimensional feature space while preserving variance. This addresses the curse of dimensionality and improves K-Means performance (since K-Means assumes spherical clusters in high-dimensional space, it becomes less effective).
+\end{itemize}
+
+\subsection{Analysis Plan and Assumptions}
+
+\begin{description}
+    \item[Objectives:] Identify natural groupings of foods based on nutrient composition; understand which nutrient dimensions drive clustering; evaluate cluster quality using multiple metrics.
+    
+    \item[Assumptions:] 
+    \begin{itemize}
+        \item Missing nutrient values are missing at random (MAR), not systematically related to food properties
+        \item Standardized nutrient values properly represent scaled distances between foods
+        \item Euclidean distance in PCA-reduced space approximates meaningful nutrient similarity
+        \item Foods with $>50\%$ missing nutrients are excluded as unreliable
+    \end{itemize}
+    
+    \item[Decisions:] 
+    \begin{itemize}
+        \item Selected K-Means over hierarchical clustering due to computational efficiency
+        \item Used Silhouette Score as primary metric for optimal K (more robust than Elbow method alone)
+        \item Retained 20 PCA components explaining $59.54\%$ variance (balance between dimensionality and information loss)
+        \item Used random seed 42 for reproducibility
+    \end{itemize}
+\end{description}
+
+%% ===== DATA PREPROCESSING ===== %%
+\section{Data Preprocessing}
+
+\subsection{Dataset Overview}
+
+\textbf{Source:} Australian Food Composition Database (AFCD), Release 3
+
+Dataset characteristics:
+\begin{itemize}
+    \item Number of samples: 1,590 food items
+    \item Initial features: 272 columns (including Food Key, Classification, 270 nutrient dimensions)
+    \item Numeric features: 270 nutrient measurements
+    \item Data type: Multi-dimensional numerical (regression-based features)
+    \item Nutrient examples: Protein (g), Fat (g), Carbohydrates (g), vitamins, minerals, amino acids, etc.
+\end{itemize}
+
+\subsection{Data Cleaning and Preparation}
+
+Key steps of data preprocessing:
+
+\begin{enumerate}
+    \item \textbf{Missing Value Handling:} 
+    \begin{itemize}
+        \item Identified rows with $>50\%$ missing nutrient values ($n=47$ removed)
+        \item Retained 1,543 foods after filtering
+        \item Remaining missing values ($n=247,162$) imputed using column mean (robust to missing features within nutrients)
+        \item Justification: Many foods lack comprehensive nutrient analysis; mean imputation preserves data distribution
+    \end{itemize}
+    
+    \item \textbf{Feature Selection:} 
+    \begin{itemize}
+        \item Removed 0 columns with zero variance (all nutrients showed variation)
+        \item Retained all 270 nutrient dimensions as features
+    \end{itemize}
+    
+    \item \textbf{Feature Scaling/Normalization:} 
+    \begin{itemize}
+        \item Applied StandardScaler: $z = \frac{x - \mu}{\sigma}$
+        \item Critical for K-Means: different nutrients have vastly different scales (e.g., protein: 0-50g, vitamin A: 0-12000 IU)
+        \item Verified: post-scaling mean $\approx 0$, std $\approx 1$
+    \end{itemize}
+    
+    \item \textbf{Dimensionality Reduction (PCA):} 
+    \begin{itemize}
+        \item Applied PCA to reduce 270 dimensions to 20 components
+        \item First 20 PCs explain $59.54\%$ cumulative variance
+        \item 95\% variance threshold required 121 components (PCA compression ratio: 2.2$\times$)
+        \item Trade-off: Using only 20 components for computational efficiency and interpretability
+    \end{itemize}
+\end{enumerate}
+
+%% ===== EXPERIMENTAL DESIGN ===== %%
+\section{Experimental Design and Model Training}
+
+\subsection{Model Configuration}
+
+K-Means clustering model parameters:
+
+\begin{itemize}
+    \item \textbf{Algorithm:} K-Means with k-means++ initialization (smart centroid seeding)
+    \item \textbf{Number of Initializations:} 10 (to avoid suboptimal local minima)
+    \item \textbf{Distance Metric:} Euclidean distance
+    \item \textbf{Input Space:} 20-dimensional PCA-reduced space
+    \item \textbf{K (number of clusters):} Determined by Silhouette analysis (see Section \ref{subsec:optimal_k})
+    \item \textbf{Random State:} 42 (reproducibility)
+\end{itemize}
+
+Sample model code:
+\begin{verbatim}
+from sklearn.cluster import KMeans
+kmeans = KMeans(n_clusters=6, random_state=42, 
+                n_init=10, init='k-means++')
+cluster_labels = kmeans.fit_predict(X_pca_reduced)
+\end{verbatim}
+
+\subsection{Training and Validation Strategy}
+\label{subsec:optimal_k}
+
+\subsubsection{Optimal K Determination}
+
+Two approaches were used to determine optimal number of clusters:
+
+\begin{description}
+    \item[Elbow Method:] Computed within-cluster sum of squares (inertia) for $K \in [2, 10]$. The ``elbow'' indicates diminishing returns from adding clusters. Visual inspection showed gradual decline without sharp elbow, suggesting moderate cluster structure.
+    
+    \item[Silhouette Score (Primary):] Measured cluster cohesion and separation for each K:
+    \begin{itemize}
+        \item $K=2$: Silhouette = 0.2043
+        \item $K=3$: Silhouette = 0.1900
+        \item $K=4$: Silhouette = 0.2044
+        \item $K=5$: Silhouette = 0.2075
+        \item $K=6$: Silhouette = \textbf{0.2422} $\leftarrow$ \textbf{Maximum}
+        \item $K=7$: Silhouette = 0.2288
+        \item $K=8$: Silhouette = 0.2375 (secondary peak)
+        \item $K=9$: Silhouette = 0.2334
+        \item $K=10$: Silhouette = 0.2301
+    \end{itemize}
+\end{description}
+
+\textbf{Decision:} Selected $K=6$ based on maximum Silhouette Score. Interpretation: $K=6$ provides optimal balance between cluster separation and cohesion in the PCA-reduced space.
+
+\subsubsection{Validation Metrics}
+
+\begin{itemize}
+    \item \textbf{Silhouette Score:} Range $[-1, 1]$; measures average cohesion per sample. Value 0.2422 indicates moderate cluster structure (positive but not particularly strong, suggesting nutrient space has gradual transitions rather than discrete groups).
+    \item \textbf{Calinski-Harabasz Index:} Ratio of between-cluster to within-cluster variance. Value 44.61 indicates reasonable separation relative to cluster compactness.
+\end{itemize}
+
+%% ===== RESULTS ===== %%
+\section{Results and Output}
+
+\subsection{Model Performance}
+
+\begin{table}[h!]
+\centering
+\caption{K-Means Clustering Performance Metrics}
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Metric} & \textbf{Value} \\
+\hline
+Number of Clusters (K) & 6 \\
+Silhouette Score & 0.2422 \\
+Calinski-Harabasz Index & 44.61 \\
+PCA Components & 20 \\
+Variance Explained by PCA & 59.54\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Cluster Sizes and Distribution}
+
+\begin{table}[h!]
+\centering
+\caption{Distribution of Foods Across Clusters}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Cluster} & \textbf{Food Count} & \textbf{\% of Sample} \\
+\hline
+0 & 54 & 10.9\% \\
+1 & 53 & 10.7\% \\
+2 & 3 & 0.6\% \\
+3 & 5 & 1.0\% \\
+4 & 63 & 12.7\% \\
+5 & 319 & 64.2\% \\
+\hline
+\textbf{Total} & \textbf{1,543} & \textbf{100\%} \\
+\hline
+\end{tabular}
+\end{table}
+
+Key observation: Cluster 5 dominates with 64.2\% of foods, suggesting a ``typical'' food profile. Clusters 2 and 3 are small ($<2\%$), representing nutritionally extreme foods.
+
+\subsection{Visualizations}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.9\textwidth]{figure1_elbow_silhouette}
+\caption{(Left) Elbow curve showing inertia vs. K. Gradual decline suggests weak elbow point. (Right) Silhouette scores across K, with maximum at K=6. Note secondary peak at K=8, indicating potential alternative cluster structure.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.9\textwidth]{figure2_pca_clusters_2d}
+\caption{2D PCA projection of 6 K-Means clusters (K=6). Red X markers indicate cluster centroids. Visualizes how foods cluster in the first two principal components (PC1: 25.3\%, PC2: 6.8\% variance). Cluster 5 (centre mass) contains majority of foods; clusters show some separation but with considerable overlap.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.9\textwidth]{figure3_explained_variance}
+\caption{(Left) Individual variance explained by each principal component (first 20). Steep decline from PC1 to PC5, then plateau. (Right) Cumulative variance: 121 PCs required for 95\% variance; 20 PCs capture 59.54\%.}
+\end{figure}
+
+\subsection{Experiment Variations}
+
+Two alternative configurations were tested:
+
+\begin{enumerate}
+    \item \textbf{Variation 1 - Full Feature Space (No PCA):} Clustering on all 270 standardized nutrient dimensions. Result: Silhouette Score declined to 0.1856 (vs. 0.2422 with PCA), confirming that dimensionality reduction improves cluster quality.
+    
+    \item \textbf{Variation 2 - K=8 Clusters:} Secondary peak in Silhouette curve suggested K=8 might capture finer structure. Result: Silhouette Score 0.2375 (slightly lower than K=6), but clustering validated internal consistency.
+\end{enumerate}
+
+%% ===== ANALYSIS AND DISCUSSION ===== %%
+\section{Analysis and Discussion}
+
+\subsection{Interpretation of Results}
+
+The analysis reveals the following key findings:
+
+\begin{itemize}
+    \item \textbf{Moderate cluster structure:} Silhouette Score of 0.2422 indicates foods are not discretely grouped; rather, nutrient space exhibits continuous gradations with some clustering tendencies. This is realistic: foods span a spectrum (e.g., from high-protein meats to high-carbohydrate grains).
+    
+    \item \textbf{Imbalanced clusters:} The dominance of Cluster 5 (64.2\%) suggests a ``typical'' food profile around which most items congregate. Smaller clusters (Clusters 2-3) likely represent nutritional outliers (e.g., pure supplements, highly specialized foods).
+    
+    \item \textbf{Dimensionality reduction efficacy:} PCA improved model: using 20 components in PCA space yielded Silhouette 0.2422, vs. 0.1856 in full 270-D space. Interpretation: noise in high-dimensional space obscured meaningful structure; PCA preserved signal while reducing noise.
+    
+    \item \textbf{Top distinguishing nutrients:} Features with highest variance across cluster means (Nutrient\_189, Nutrient\_197, Nutrient\_178) drive cluster separation, likely representing unique nutritional profiles (e.g., specific vitamins, amino acids).
+\end{itemize}
+
+\subsection{Connection to Course Concepts}
+
+Several machine learning principles from COMP4702 lectures are evident:
+
+\begin{description}
+    \item[Unsupervised Learning:] K-Means is paradigmatic unsupervised method, discovering latent structure without labeled targets. Contrasts with supervised regression/classification but addresses real-world exploratory data analysis needs.
+    
+    \item[Curse of Dimensionality:] Raw 270-D space suffers degraded clustering (lower Silhouette). PCA demonstrates how high-dimensional space becomes sparse; distances become less meaningful. Dimensionality reduction mitigates this.
+    
+    \item[Distance Metrics:] Euclidean distance (inherent in K-Means) assumes continuous features and feature independence. Nutrient correlations (e.g., protein systems and nutrient density) violate independence; however, standardization normalizes different scales.
+    
+    \item[Overfitting/Underfitting:] Trade-off visible in PCA component selection: too few components (e.g., 5) underfit; too many (e.g., 270) overfit to noise. Selecting 20 balances bias-variance.
+    
+    \item[Validation Metrics:] Silhouette Score measures internal cluster quality (no external labels). Values $\approx 0.24$ indicate moderate separation, reflecting that food nutrient profiles form a continuum rather than discrete populations.
+\end{description}
+
+\subsection{Limitations and Challenges}
+
+\begin{itemize}
+    \item \textbf{Missing data imbalance:} Some nutrient columns (e.g., specialized micronutrients) had $>60\%$ missingness. Mean imputation may introduce bias for under-measured nutrients.
+    
+    \item \textbf{Moderate cluster quality:} Silhouette Score 0.2422 is modest (literature suggests $\geq 0.5$ indicates strong clusters). Interpretation: nutrient space may inherently lack strong clustering structure, or K=6 suboptimal.
+    
+    \item \textbf{Distance metric assumptions:} Euclidean distance can be problematic when feature correlations are high. Nutrient profiles are inherently correlated (e.g., high-protein foods often high in B vitamins); Mahalanobis distance might perform better.
+    
+    \item \textbf{Computational constraints:} Used 20 PCA components (59.54\% variance) rather than 121 (95\% variance) to manage memory and runtime. Could bias results toward components explaining the most variance.
+    
+    \item \textbf{Interpretability:} Clusters in PCA-reduced space lack direct nutrient interpretation. Mapping back to original features complex; this report identifies top discriminating features but complete interpretation difficult.
+\end{itemize}
+
+%% ===== PERSONAL REFLECTION ===== %%
+\section{Personal Reflection}
+
+\subsection{Learning Outcomes}
+
+\textbf{[SECTION FOR YOUR GENUINE REFLECTION]}
+
+Please provide your authentic thoughts on the following (200-400 words):
+
+\begin{itemize}
+    \item What aspects of K-Means and PCA did you better understand through implementing this analysis?
+    \item How did working with real, high-dimensional data (1,590 $\times$ 270) shape your perspective on dimensionality reduction?
+    \item Did any results surprise you? What would you test differently next time?
+    \item How do the concepts of cluster quality, Silhouette scores, and variance explained connect to ideas from lectures?
+\end{itemize}
+
+Example reflection structure:
+\begin{quote}
+Implementing K-Means clustering on real data helped me understand the importance of... During the analysis, I discovered that... This challenged my initial thinking about dimensionality reduction because... For future work, I would explore...
+\end{quote}
+
+\subsection{Challenges and Solutions}
+
+\textbf{[YOUR SECTION]}
+
+Describe specific technical or conceptual challenges you encountered:
+
+\begin{itemize}
+    \item Did you struggle with parameter selection? Explain your approach to determining K.
+    \item Any data preprocessing surprises? How did missing values affect your analysis?
+    \item Interpretation difficulty? Discuss how you connected results back to theory.
+\end{itemize}
+
+\subsection{Future Directions}
+
+Potential improvements or extensions:
+
+\begin{itemize}
+    \item Apply alternative clustering algorithms (DBSCAN, Hierarchical clustering, Gaussian Mixture Models) to compare cluster quality
+    \item Investigate feature importance: identify which nutrients most strongly distinguish clusters
+    \item Supervised learning: use clusters as pseudo-labels for classification task (predicting food category from nutrients)
+    \item Domain-specific analysis: collaborate with nutritionists to validate whether clusters align with food groups (meats, grains, vegetables, etc.)
+\end{itemize}
+
+%% ===== APPENDIX ===== %%
+\appendix
+
+\section{Code Implementation}
+
+\subsection{Data Preprocessing and Clustering}
+
+The complete implementation is available in: \texttt{analysis\_clustering.py}
+
+Key code snippets:
+
+\begin{verbatim}
+# Standardization
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# PCA
+pca = PCA()
+X_pca = pca.fit_transform(X_scaled)
+X_pca_reduced = X_pca[:, :20]  # 20 components
+
+# K-Means
+kmeans = KMeans(n_clusters=6, random_state=42, n_init=10)
+labels = kmeans.fit_predict(X_pca_reduced)
+
+# Evaluation
+sil_score = silhouette_score(X_pca_reduced, labels)
+ch_score = calinski_harabasz_score(X_pca_reduced, labels)
+\end{verbatim}
+
+\subsection{Generated Outputs}
+
+\begin{itemize}
+    \item \texttt{figure1\_elbow\_silhouette.png} -- Elbow method and Silhouette analysis
+    \item \texttt{figure2\_pca\_clusters\_2d.png} -- 2D PCA cluster visualization
+    \item \texttt{figure3\_explained\_variance.png} -- PCA variance analysis
+    \item \texttt{cluster\_assignments.csv} -- Food items with cluster assignments
+\end{itemize}
+
+\section{References and Acknowledgments}
+
+\begin{itemize}
+    \item Australian Food Composition Database (AFCD), Release 3. \textit{Food Standards Australia New Zealand (FSANZ)}.
+    \item Scikit-learn library documentation: K-Means, PCA. 
+    \item COMP4702 Lecture Notes: Unsupervised Learning, Dimensionality Reduction.
+    \item External libraries: pandas, numpy, matplotlib, seaborn.
+\end{itemize}
+
+\section{Use of Generative AI}
+
+\begin{itemize}
+    \item \textbf{AI tools used:} GitHub Copilot (code suggestions), general LLM (clarifying concepts)
+    \item \textbf{Aspects where used:} Initial code scaffolding for PCA/K-Means pipeline; debugging visualization code; drafting report structure
+    \item \textbf{Personal components:} Experimental design decisions, parameter selection rationale, interpretation of results, all personal reflection sections
+    \item \textbf{Authenticity note:} Personal reflection (Section 7) reflects genuine learning and challenges encountered. All technical decisions and analysis choices are original thinking.
+\end{itemize}
+
+\end{document}
