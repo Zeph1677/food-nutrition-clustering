@@ -202,7 +202,7 @@ Two approaches were used to determine optimal number of clusters:
 
 \subsection{Model Performance}
 
-\begin{table}[h!]
+\begin{table}[ht]
 \centering
 \caption{K-Means Clustering Performance Metrics}
 \begin{tabular}{|l|c|}
@@ -220,7 +220,7 @@ Variance Explained by PCA & 59.54\% \\
 
 \subsubsection{Cluster Sizes and Distribution}
 
-\begin{table}[h!]
+\begin{table}[ht]
 \centering
 \caption{Distribution of Foods Across Clusters}
 \begin{tabular}{|c|c|c|}
@@ -243,21 +243,21 @@ Key observation: Cluster 5 dominates with 64.2\% of foods, suggesting a ``typica
 
 \subsection{Visualizations}
 
-\begin{figure}[h!]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{figure1_elbow_silhouette}
+\includegraphics[width=0.9\textwidth]{../../Figure/figure1_elbow_silhouette.png}
 \caption{(Left) Elbow curve showing inertia vs. K. Gradual decline suggests weak elbow point. (Right) Silhouette scores across K, with maximum at K=6. Note secondary peak at K=8, indicating potential alternative cluster structure.}
 \end{figure}
 
-\begin{figure}[h!]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{figure2_pca_clusters_2d}
+\includegraphics[width=0.9\textwidth]{../../Figure/figure2_pca_clusters_2d.png}
 \caption{2D PCA projection of 6 K-Means clusters (K=6). Red X markers indicate cluster centroids. Visualizes how foods cluster in the first two principal components (PC1: 25.3\%, PC2: 6.8\% variance). Cluster 5 (centre mass) contains majority of foods; clusters show some separation but with considerable overlap.}
 \end{figure}
 
-\begin{figure}[h!]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{figure3_explained_variance}
+\includegraphics[width=0.9\textwidth]{../../Figure/figure3_explained_variance.png}
 \caption{(Left) Individual variance explained by each principal component (first 20). Steep decline from PC1 to PC5, then plateau. (Right) Cumulative variance: 121 PCs required for 95\% variance; 20 PCs capture 59.54\%.}
 \end{figure}
 
@@ -293,7 +293,7 @@ The analysis reveals the following key findings:
 Several machine learning principles from COMP4702 lectures are evident:
 
 \begin{description}
-    \item[Unsupervised Learning:] K-Means is paradigmatic unsupervised method, discovering latent structure without labeled targets. Contrasts with supervised regression/classification but addresses real-world exploratory data analysis needs.
+    \item[Unsupervised Learning:] K-Means is paradigmatic unsupervised method, discovering latent structure without labeled targets.\linebreak Contrasts with supervised regression/classification but addresses real-world exploratory data analysis needs.
     
     \item[Curse of Dimensionality:] Raw 270-D space suffers degraded clustering (lower Silhouette). PCA demonstrates how high-dimensional space becomes sparse; distances become less meaningful. Dimensionality reduction mitigates this.
     
