@@ -1,0 +1,810 @@
+Zoe Cumming
+TTSWING Analysis Using Machine Learning Principles
+Contents
+Introduction ............................................................................................................ 2
+Pre-Processing......................................................................................................... 3
+Dimensionality Reduction ........................................................................................ 4
+Encoding.............................................................................................................. 4
+Principal Component Analysis ............................................................................... 4
+Evaluating the Performance of a Reduced-Dimension Dataset .................................... 7
+Logistic Regression ............................................................................................... 7
+Decision Trees .................................................................................................... 11
+Evaluating the Performance of Complex Models ....................................................... 16
+Neural Network .................................................................................................. 16
+Conclusion ............................................................................................................ 20
+Appendix ............................................................................................................... 21
+Appendix 1. Relationship Between newv Values and Remaining Features ............... 21
+Appendix 2. Runtime Data for Logistic Regression Models ..................................... 27
+Appendix 3. Accuracy and Runtime Data for Modified Logistic Regression Model .... 28
+Appendix 4. Runtime Data for Decision Tree Models .............................................. 29
+Appendix 5. Accuracy and Runtime Data for Modified Decision Tree Model ............. 31
+1
+Zoe Cumming
+Introduction
+The TTSWING dataset provides kinematic data on the table tennis swings of elite table tennis
+players, alongside personal information for these players. The purpose of this report is to
+explore the application of machine learning techniques on the TTSWING dataset, to make
+meaningful conclusions. As this purpose is broad and open-ended, this report specifically
+attempts to accomplish the following objectives.
+1. Dimensionality reduction.
+The numeric data in the TTSWING dataset relates to the dynamics of the player’s table
+tennis swing. Therefore, it seems likely that this data is highly correlated, and its
+variance could be adequately captured in fewer dimensions than that of the original
+dataset. Principal Component Analysis (PCA) will be used to produce a lower dimension
+representation of the dataset. Encoding will be undertaken to transform categorical
+features into numerical values.
+2. Evaluating the performance of the reduced-dimension dataset.
+Logistic regression and decision trees will be used to predict player gender. These
+models will be trained on a normalised version of the original dataset and the reduced-
+dimension dataset from Objective 1. The performance of these models will be
+compared in terms of their accuracy and learning time. As gender is a categorical
+variable, this is a classification problem.
+3. Evaluating the performance of a complex model.
+A neural net will be used to predict player gender. This model will be trained on a
+normalised version of the original dataset. The focus of this section will be improving the
+accuracy of the model predictions, when compared to the accuracy of the models from
+Objective 2.
+Before completing any of these objectives, the TTSWING dataset must be pre-processed.
+2
+Zoe Cumming
+Pre-Processing
+Prior to undertaking any machine learning, the TTSWING dataset was pre-processed to remove
+any rows containing ‘???,’ instead of a value.
+Subsequently, plots were generated to determine whether the features ‘newv1,’ ‘newv2,’ ‘newv3’
+and ‘newv4’ exhibited a linear, non-linear or no relationship with the other features of the
+dataset. Each feature of the dataset was first averaged by player ‘id’ for greater efficiency.
+Examples of these plots are show below.
+Figure 1. Relationship Between newv Values and Average Acceleration
+Figure 1 shows the relationship between the newv values and average acceleration in the x, y
+and z directions. Figure 1 shows that newv1, newv3 and newv4 consistently exhibit a gradient of
+zero with respect to average acceleration, indicating that there is no relationship between the
+features. These zero gradients are consistent across the plots for the entire dataset (Appendix
+1). Despite newv2 exhibiting a non-zero gradient, the distribution of datapoints of newv2 against
+the average acceleration values appears random. This randomness is also consistent across
+the plots for the entire dataset (Appendix 1). Therefore, it was concluded that the newv values
+are noise and these were discarded from the TTSWING dataset.
+Finally, the ‘id’ and ‘date’ columns of the dataset were removed to prevent overfitting the models
+generated to a specific player.
+3
+Zoe Cumming
+Dimensionality Reduction
+Dimensionality reduction is typically applied to unlabelled datasets with thousands of features.
+The purpose of PCA is used to learn a low-dimensional representation of data, with the
+objective of retaining as much information (or variance) as possible.
+The TTSWING dataset is not a typical candidate for PCA as it is labelled and contains only 45
+features after initial pre-processing. However, it was assumed that the numerical data related to
+players’ swing velocities and accelerations were highly correlated and that PCA could be used
+to capture the majority dataset’s variance in fewer dimensions. The number of principal
+components retained will be determined using the Kaiser Criterion, in which all components
+with eigenvalues less than one are dropped. This means that only principal components that
+explain more variance than a single feature in the original dataset are retained.
+Prior to performing PCA, the categorical features in the TTSWING were encoded.
+Encoding
+Encoding refers to transforming categorical features into numerical features. Specifically, the
+values ‘low,’ ‘medium’ and ‘high’ associated with the features ‘age’, ‘playYears’, ‘height’ and
+‘weight’ were made numerical.
+‘Low’, ‘medium’ and ‘high’ are ordinal categories, where medium comes after low and high
+comes after medium. Therefore, these values can be treated as numbers and encoded using
+ordinal encoding. An example of ordinal encoding in which age and playYears are high, height is
+low, and weight is medium is shown in Figure 2.
+Figure 2. Ordinal Encoding
+Due to the natural order of the categorical variables, ordinal encoding was used to perform PCA.
+Principal Component Analysis
+Initially, a heat map of the correlation matrix of the ordinal encoded data was produced to
+confirm the assumption that the numerical features describing player swing are highly
+correlated. Figure 3 shows a heat map of the correlation matrix. Notably, as the later sections of
+this report explore the ability to predict player gender using machine learning methods, ‘gender’
+was removed from the dataset during dimensionality reduction.
+4
+Zoe Cumming
+Figure 3. Correlation Matrix for Ordinal Encoded Dataset
+Figure 3 shows that most of the features associated with swing acceleration and velocity are
+highly positively correlated (shown in yellow). The features associated with the entropy of swing
+velocity and acceleration are highly negatively correlated (shown in purple). These strong
+positive and negative correlations align with the initial assumption that the features describing
+player swing are highly correlated. Figure 3 shows some correlation between the categorical
+features (age, playYears, weight and height) and the other data and strong correlation between
+age and the other categorical features (shown in green). Weight and height are also shown to
+have a strong positive correlation (shown in orange).
+PCA uses a singular vector decomposition of the data to project the dataset onto a lower
+dimensional space. This report used the Python scikit-learn package to normalise the ordinal
+encoded data and perform PCA. Figure 4 shows the cumulative variance captured by principal
+component for the ordinal encoded dataset.
+Employing the Kaiser Criterion, any principal component with an associated eigenvalue of less
+than one was dropped, leaving 11 principal components. These principal components
+explained 78.31% of the total variance in the original dataset, as shown in Figure 5. This means
+a significant portion of the variance from the original dataset was lost.
+Figure 4. Cumulative Variance by Principal Figure 5. Cumulative Variance Retained by
+Component for Ordinal Encoded Dataset Employing the Kaiser Criterion (Red)
+5
+Zoe Cumming
+The relationship between the features of the original dataset features and principal components
+retained when employing the Kaiser Criterion are shown in Figure 6.
+Figure 6. Correlation Matrix of the Original Features with Principal Components
+Figure 6 shows that the first principal component (PC1) is highly positively correlated with the
+variables describing swing acceleration and velocity. These are the same variables that
+exhibited strong positive correlation in Figure 3 and therefore, it is logical that the variance of all
+these variables could be largely captured in one principal component. Additionally, Figure 6
+shows the strongest correlation between the categorical features (age, playYears, height and
+weight) and PC6 to PC10.
+Ideally, applying PCA to the TTSWING dataset would lower model training times, without a
+significant loss in model accuracy. However, employing the Kaiser Criterion resulted in just
+78.31% of the variance from the original dataset being retained by the principal components.
+While this could reduce the impact of noise in the dataset and produce models capable of
+accurately predicting player gender, it is more likely that this loss of variance will decrease the
+ability of models learnt from this dataset to accurately predict player gender. Specifically, PCA
+can cause important low variance features to be discarded or combined, despite these features
+being excellent predictors of the target. For example, weight and height are likely excellent
+predictors of gender, however, these features are binary and therefore have lower variance than
+other features present in the data, causing PCA to obscure or discard these features. The
+impact of dimensionality reduction on model performance is explored in the next section of the
+report.
+6
+Zoe Cumming
+Evaluating the Performance of a Reduced-Dimension Dataset
+Using logistic regression and decision trees, the performance of the reduced-dimension
+TTSWING dataset was evaluated. Performance was evaluated by comparing the accuracy and
+learning time of the models produced using the reduced-dimension dataset to the models
+produced using a normalised version of the original TTSWING dataset.
+Accuracy refers to the test accuracy. Test accuracy was calculated using holdout data, which
+provides an unbiased estimate of the accuracy of the model when evaluating previously unseen
+data. The datasets were split such that 80% of the dataset was used in learning the model and
+20% of the dataset was used during testing for model validation.
+The complexity and interpretability of the models are also discussed.
+Logistic Regression
+Logistic regression is a supervised machine learning technique. For the TTSWING dataset, the
+logistic regression model will determine the log-odds of a player being female (0) or male (1).
+Four logistic regression models were used in this analysis. The first model used L1
+regularisation, the second model used L2 regularisation, the third model used both L1 and L2
+regularisation (elastic net regularisation) and the fourth model used no regularisation. The
+purpose of adding regularisation terms is to prevent overfitting. L1 regularisation promotes
+sparsity, driving some coefficients to 0, whereas L2 regularisation reduces coefficients towards
+zero, without reaching zero.
+Choosing User Defined Parameters
+‘Saga’ was chosen as the optimisation algorithm as it supports elastic net regularisation and is
+efficient for large datasets. However, using a different optimisation algorithm could lower the
+model training times. The maximum number of iterations for model convergence was set to
+1000.
+L1 and L2 regularisation require a user choice of the regularisation strength, 𝜆, which
+determines the degree of regularisation applied to the model. An optimal value of 𝜆 for a
+specific type of regularisation varies based on the dataset, meaning the best choice of 𝜆 for the
+reduced-dimension and normalised original dataset are different. An appropriate lambda value
+for each dataset was determined empirically using 5-fold cross validation, as shown in Figure 7.
+5-fold cross validation means that the data was split into five subsets (folds), and each fold was
+used as a validation set while the model was learnt on the remaining folds. Accuracy was
+averaged across the validation sets.
+L1 Regularisation L2 Regularisation
+7
+tesataD
+noisnemiD-decudeR
+Zoe Cumming
+8
+tesataD
+lanigirO
+desilamroN
+Based on Figure 7, 𝜆 values for the reduced-dimension dataset of 103 and 104 were chosen for
+the L1 regularised model and L2 regularised model, respectively. 𝜆 was set to 10 for both the L1
+and L2 regularised models for the normalised original dataset.
+Elastic net regularisation requires an additional user choice of the ratio of L1 regularisation to L2
+regularisation, referred to as 𝛼. An optimal value of 𝛼 is also data dependent. An alpha value of
+0 corresponds to just L2 regularisation and an alpha value of 1 corresponds to just L1
+regularisation. 𝜆 was set to 103 for the reduced-dimension and 10 for the normalised original
+dataset, in accordance with Figure 7. Using 5-fold cross validation, 𝛼 = 0.1, 0.2, 0.3, 0.4, 0.5,
+0.6, 0.7, 0.8 and 0.9 were tested. The result of this process is shown in Figure 8.
+tesataD
+noisnemiD
+decudeR
+tesataD
+lanigirO
+desilamroN
+Figure 7. Change in Accuracy for Varying Lambda Values
+Figure 8. Change in Accuracy for Varying Alpha Values
+Based on Figure 8, an 𝛼 value of 0.5 was chosen for the reduced-dimension and an 𝛼 value of
+0.7 was chosen for the normalised original dataset.
+Model
+The models were constructed using the parameters discussed above. The accuracy and
+learning time of training the logistic regression models on the reduced-dimension and
+normalised original datasets are shown in Table 1 and Table 2, respectively. A different random
+seed was used for each trial. Accuracy and learning time were averaged across five trials for
+each model (Appendix 2). It is important to note that learning time would vary depending on the
+computing power of the device used to run the models.
+Zoe Cumming
+Table 1. Accuray and Runtime of Logistic Regression Models Learnt on Reduced-Dimension Dataset
+Regularisation L1 L2
+Confusion Matrix
+and Average
+Accuracy (%)
+74.51 ± 0.19 75.82 ± 0.26
+Female Accuracy (0): 59.57 Female Accuracy (0): 55.51
+Male Accuracy (1): 84.20 Male Accuracy (1): 89.00
+Average Time (s) 0.257 ± 0.037 0.239 ± 0.029
+Regularisation Elastic Net None
+Confusion Matrix
+and Average
+Accuracy (%)
+74.52 ± 0.22 74.28 ± 0.20
+Female Accuracy (0): 59.42 Female Accuracy (0): 60.09
+Male Accuracy (1): 84.33 Male Accuracy (1): 83.48
+Average Time (s) 0.282 ± 0.031 0.259 ± 0.031
+Table 2. Accuray and Runtime of Logistic Regression Model Learnt on Normalised Original Dataset
+Regularisation L1 L2
+Confusion Matrix
+and Average
+Accuracy (%)
+86.27 ± 0.18 86.25 ± 0.17
+Female Accuracy (0): 80.52 Female Accuracy (0): 80.54
+Male Accuracy (1): 90.01 Male Accuracy (1): 89.99
+Average Time (s) 23.141 ± 0.194 15.781 ± 0.403
+Regularisation Elastic Net None
+Confusion Matrix
+and Average
+Accuracy (%)
+86.27 ± 0.18 86.24 ± 0.16
+Female Accuracy (0): 80.52 Female Accuracy (0): 80.52
+Male Accuracy (1): 90.00 Male Accuracy (1): 89.95
+Average Time (s) 22.727 ± 0.487 24.081 ± 0.303
+9
+Zoe Cumming
+Performance
+Table 1 shows that the L2 regularised logistic regression model produced the highest accuracy
+for the reduced-dimension dataset (75.82%). The model without regularisation achieved the
+lowest accuracy of 74.28%. The average learning time across all logistic regression models for
+the reduced-dimension dataset was 0.259 s.
+Table 2 shows that the L1 regularised and elastic net regularised models produced the highest
+accuracy for the normalised original dataset (86.27%). The model without regularisation again
+achieved the lowest accuracy of 86.24%. The average learning time across all logistic regression
+models for the normalised original dataset was 21.433 s.
+Based on the confusion matrices, all models were more accurate when predicting a player as
+male than female. This is likely due to the dataset containing more male players, meaning there
+was more training data on which the models could learn the relationships required to predict a
+player as male. The L2 regularised model for the reduced dimension dataset had notably higher
+accuracy when predicting male players and notably lower accuracy when predicting female
+players, when compared to the other models learnt on this dataset (Table 1). For the
+normalised original dataset, the confusion matrices remained similar across all logistic
+regression models (Table 2). The standard deviations for both datasets indicate that the
+accuracies and learning times were consistent between runs.
+The models learnt on the reduced-dimension dataset ran much faster (0.259 s) than the models
+learnt on the normalised original dataset (21.433 s). This represents an 80-fold increase in
+learning time between the two datasets. This can be attributed to the smaller size of the
+dimension-reduced dataset, when compared to the normalised original dataset.
+However, the models learnt on the normalised original dataset achieved much greater accuracy
+(maximum of 86.27%) compared to the accuracy of the models learnt on the reduced-
+dimension dataset (maximum of 75.82%). This confirms that performing PCA removed useful
+predictive features of the dataset and that employing the Kaiser criterion resulted in too much of
+the original variance of the dataset being discarded.
+To retain the low run times of the reduced-dimension dataset while increasing the accuracy of
+the models produced, the number of principal components retained in the dimension-reduced
+dataset could be increased. Using twice as many principal components (22 compared to 11),
+accuracy increased to 81.69% (Appendix 3). This is due to more of the variance of the original
+dataset being retained (95% of the original variance retained, compared to 78.31%).
+Consequently, more of the original dataset’s predictive power was also retained. Due to an
+increase in the size of the dataset, learning time increased to 0.475 s (Appendix 3), however, this
+remains significantly faster than the learning time of the models learnt on the normalised
+original dataset (21.433 s).
+Notably, the different regularisations did not have a significant impact on the accuracy or
+confusion matrices of the models for the normalised original data (Table 2). This suggests that
+the logistic regression models for the normalised original data have low variance and high bias.
+However, the L2 regularised model for the reduced-dimension dataset had a significantly higher
+10
+Zoe Cumming
+accuracy than the other models learnt on this dataset. This indicates that PCA captured a large
+amount of noise from the original dataset, which was then minimised by the penalty term.
+Ultimately, the reduced-dimension dataset lowered model training times. However, the models
+learnt on this dataset had low accuracies, due to PCA removing or obscuring important features
+of the data.
+Complexity
+The logistic regression models for the reduced-dimension dataset contained 12 parameters,
+whereas the models for the normalised original dataset contained 46 parameters. A maximum
+accuracy of just 86.27% across all the models suggests that the logistic regression models had
+high bias. It is likely that the input data contains non-linear relationships that the logistic
+regression models failed to capture. While bias could be reduced through boosting, the logistic
+regression models may remain unable to capture the non-linearities in the input data.
+Therefore, a more complex model such as a neural net could be employed to capture non-linear
+relationships in the input data and achieve a higher accuracy.
+Interpretability
+Logistic regression models are regarded as highly interpretable. The coefficients learnt for the
+logistic regression models can be described as the amount by which the log-odds of a player
+being male (1) change for a one-unit increase in each input feature, assuming all other features
+are held constant. The output of the logistic regression model can be described as the
+probability, p, that a player is male (p > 0.5), with p < 0.5 indicating that a player is female.
+Decision Trees
+Decision trees are also a supervised machine learning technique. Unlike logistic regression
+models, decision trees are non-parametric.
+Choosing User Defined Parameters
+Decision trees require a user-defined hyperparameter that determines the depth of the tree that
+is learnt. Typically, a large depth results in overfitting the model, while a small depth results in
+underfitting the model. It was chosen to use and evaluate depths of 5, 52, 53, 54, 55, 56, to
+determine an optimal value for each dataset.
+Gini loss was used to measure the quality of a split. The minimum number of samples required
+to split an internal node was set to 2. All features were considered when looking for the best
+split.
+Model
+The accuracy and learning time of the decision tree models for each depth value are shown in
+Table 3 and Table 4, for the reduced-dimension and normalised original dataset, respectively.
+Accuracy and learning time were again averaged across five trials for each model (Appendix 4).
+11
+Zoe Cumming
+Table 3. Accuray and Runtime of Decision Tree Model Learnt on Reduced-Dimension Dataset
+Depth 5 25
+Confusion
+Matrix and
+Accuracy (%)
+79.22 ± 0.28 91.13 ± 0.17
+Female Accuracy (0): 70.95 Female Accuracy (0): 88.77
+Male Accuracy (1): 84.58 Male Accuracy (1): 92.51
+Average
+0.601 ± 0.049 1.491 ± 0.062
+Time (s)
+Average Test
+and Training 20.86, 0.18 8.70, 0.01
+Loss (%)
+Depth 125 625
+Confusion
+Matrix and
+Accuracy (%)
+91.34 ± 0.16 91.38 ± 0.10
+Female Accuracy (0): 89.06 Female Accuracy (0): 89.04
+Male Accuracy (1): 92.81 Male Accuracy (1): 92.89
+Average
+1.442 ± 0.093 1.413 ± 0.065
+Time (s)
+Average Test
+and Training 8.69, 0.00 8.53, 0.00
+Loss (%)
+Depth 3125 15625
+Confusion
+Matrix and
+Average
+Accuracy (%)
+91.35 ± 0.19 91.13 ± 0.08
+Female Accuracy (0): 89.21 Female Accuracy (0): 88.89
+Male Accuracy (1): 92.74 Male Accuracy (1): 92.58
+Average
+1.423 ± 0.077 1.553 ± 0.070
+Time (s)
+Average Test
+and Training 8.69, 0.00 8.70, 0.00
+Loss (%)
+12
+Zoe Cumming
+Table 4. Accuray and Runtime of Decision Tree Model Learnt on Normalised Original Dataset
+Depth 5 25
+Confusion
+Matrix and
+Accuracy (%)
+86.84 ± 0.22 97.83 ± 0.10
+Female Accuracy (0): 77.16 Female Accuracy (0): 97.34
+Male Accuracy (1): 93.11 Male Accuracy (1): 98.15
+Average
+1.510 ± 0.008 3.004 ± 0.033
+Time (s)
+Average Test
+and Training 13.16, 0.08 2.14, 0.00
+Loss (%)
+Depth 125 625
+Confusion
+Matrix and
+Accuracy (%)
+97.84 ± 0.13 97.85 ± 0.18
+Female Accuracy (0): 97.31 Female Accuracy (0): 97.31
+Male Accuracy (1): 98.19 Male Accuracy (1): 98.20
+Average
+2.977 ± 0.034 2.978 ± 0.027
+Time (s)
+Average Test
+and Training 2.15, 0.00 2.14, 0.00
+Loss (%)
+Depth 3125 15625
+Confusion
+Matrix and
+Accuracy (%)
+97.83 ± 0.09 97.86 ± 0.15
+Female Accuracy (0): 97.31 Female Accuracy (0): 97.38
+Male Accuracy (1): 98.16 Male Accuracy (1): 98.18
+Average
+2.966 ± 0.020 3.005 ± 0.031
+Time (s)
+Average Test
+and Training 2.16, 0.00 2.12, 0.00
+Loss (%)
+13
+Zoe Cumming
+Performance
+Tables 3 and 4 show the confusion matrices, accuracies and learning times of the decision tree
+models learnt on the reduced-dimension dataset and normalised original dataset, respectively.
+Table 3 shows that a depth of 625 produced the highest accuracy for the reduced-dimension
+dataset (91.38%). The lowest accuracy occurred at a depth of 5 (79.22%). Model learning times
+varied between 0.601 s and 1.553 s, with the lowest training time occurring at a depth of 5
+(minimum depth) and the highest training time occurring at a depth of 15625 (maximum depth).
+Table 4 shows that a depth of 15625 produced the highest accuracy for the normalised original
+dataset (97.86%). The lowest accuracy also occurred at a depth of 5 (86.64%). Model learning
+times varied between 1.510 s and 3.005 s, with the lowest training time again occurring at a
+depth of 5 and the highest training time occurring at a depth of 15625.
+In accordance with the logistic regression models, the confusion matrices show that the
+models had greater predictive accuracy for male players, due to the dataset containing more
+male data. The confusion matrices differed across the different decision tree models as depth
+was varied. However, models that produced similar accuracies (depth > 5) had similar
+confusion matrices. Additionally, increasing the decision tree depth resulted in a greater
+improvement in predicting female players than male players, indicating that it required more
+branches of the decision tree to accurately capture the relationships required to predict players
+as female. The standard deviations for both datasets indicated that the accuracies and learning
+times were consistent between runs.
+Tables 3 and 4 show that the models learnt on the reduced dimension dataset were learnt in
+half the time as the models learnt on the normalised original dataset. This was due to the
+decreased size of the reduced dimensions dataset. However, the size of the dataset had less of
+an impact on model training times than observed for the logistic regression models (80-fold
+difference).
+The models learnt on the reduced-dimension dataset again achieved lower accuracies than the
+models learnt on the normalised original dataset for all decision tree depths. This further
+reinforces that performing PCA on the TTSWING dataset removed or obscured important, low-
+variance features for predicting player gender. Doubling the number of principal components
+present in the reduced-dimension dataset (22 principal components) and retaining 95% of the
+original variance of the data was shown to increase the maximum accuracy of the reduced-
+dimension dataset to 92.77% at a depth of 25 (Appendix 5). However, these models had
+approximately the same training time as the models learnt on the normalised original dataset,
+eliminating any benefit of performing dimensionality reduction.
+The performance of the decision tree models learnt on the reduced-dimension dataset was
+similar to that observed in the logistic regression analysis. The reduced-dimension dataset
+successfully lowered model training times, however, the models learnt on this dataset achieved
+lower accuracies than the models learnt on the normalised original dataset. Therefore, it is
+evident that the use of dimensionality reduction for the TTSWING dataset is not appropriate
+when attempting to predict player gender, due to the loss of model accuracy.
+14
+Zoe Cumming
+Complexity
+The complexity of a decision tree depends on its depth. A small depth (depth = 5) equates to a
+decision tree with less nodes, high bias, low variance and models that underfit the dataset. A
+large depth (depth > 5) equates to more nodes, high variance, low bias and models that overfit
+the dataset. This is reflected in the decision tree models. Accuracy initially increased as depth
+increased due to model bias being reduced. However, accuracy eventually plateaued as the
+models began to overfit the data. Overfitting was present when the training loss became 0.00%.
+Overfitting could be mitigated using a random forest classifier.
+Decision trees can capture non-linearities in the dataset due to their learning process.
+Therefore, the decision tree models had less bias and achieved higher accuracies (97.86%) than
+the logistic regression models (86.27%), which failed to capture any non-linearities.
+Interpretability
+Decision trees are highly interpretable models. Decision trees are learnt by splitting data into
+subsets based on specific attributes (e.g. player weight > 0.9). This creates a graphical, binary
+tree representation of different options for solving a problem, such as predicting player gender,
+which can be used to visually explain the model.
+15
+Zoe Cumming
+Evaluating the Performance of Complex Models
+The logistic regression models shown in the previous section of the report achieved a maximum
+accuracy of just 86.27%. This was due to the inability to capture non-linearity between the input
+features and player gender. An attempt will be made to create a highly accurate model for
+predicting player gender using a multi-layer perceptron (MLP) trained on the normalised original
+dataset.
+Neural Network
+Choosing User Defined Parameters
+PyTorch was used to create the MLP. After pre-processing, shuffling, splitting and normalising
+the TTSWING data, it was converted to PyTorch tensors, which are specialized data structures
+used to encode the inputs and outputs of a model.
+Every parameter of the MLP, including the activation functions, optimiser, number of hidden
+units, number of epochs and batch size, impact model performance. This report uses empirical
+methods to determine the optimal number of hidden units and explores dropout and early
+stopping as methods of regularisation.
+The ReLU function was used as an activation function for the hidden units, using
+torch.nn.ReLU(). The sigmoid function was used as an activation function for the output layer,
+using torch.nn.BCEWithLogitsLoss(), which combines a Sigmoid layer and the binary cross
+entropy loss in a single class. An Adam (Adaptive Moment Estimation) optimiser was used for
+robustness. Learning rate was set to 0.01 and the MLP was trained on the full batch of data.
+Initially, the number of epochs was set to 500, without early stopping. Models with a single layer
+of hidden units and two layers of hidden units were both tested to determine the optimal
+number of hidden units. The accuracies of these models are shown in Figures 9 and 10. For the
+models containing two layers of hidden units, the first layer was twice the size as the second
+layer. Accuracy was averaged across five trials.
+Figure 9. Change in Accuracy for Varying Hidden Layer Figure 10. Change in Accuracy for Varying Hidden Layer
+Size (Single Layer of Hidden Units) Size (Two Layers of Hidden Units)
+The minimum loss attained using a single layer of hidden units was 0.0154 with 500 neurons
+(Figure 9) and the minimum loss attained using two layers of hidden units was 0.0194 with 60
+neurons in the first layer and 30 neurons in the second layer (Figure 10). Overall, using a single
+layer of hidden units resulted in lower losses than using two layers.
+16
+Zoe Cumming
+Learning time was considered when choosing the hidden layer size. The learning times for
+training the MLP on a single layer of hidden units are shown in Figure 11.
+Figure 11. Learning Time for Varying Hidden Layer Size
+(Two Layers of Hidden Units)
+Based on Figure 11, learning time increased significantly when the number of neurons was
+greater than 190. Therefore, the hidden layer size was set to 180, which minimised both loss
+(0.0173) and training time (21.34 s).
+Dropout is a regularisation method that prevents overfitting by randomly excluding neurons
+during training, forcing the model to learn more generalised features. The accuracy of the MLP
+using dropout rates of 0, 0.01, 0.05, 0.1 and 0.2 on the first layer of hidden units was evaluated,
+as shown in Figure 12.
+Test Accuracy vs Epoch (All Dropout Rates)
+Figure 12. Change in Accuracy for Varying Dropout Rates
+Figure 12 shows that a dropout rate of 0.01 (orange) resulted in the highest accuracy, with a
+dropout rate of 0.05 (green) achieving similar accuracies when the number of epochs was
+greater than 500. As early stopping was also be used to regularise the MLP, a dropout rate of
+0.01 was used in the final MLP model, as this resulted in higher accuracies at earlier epochs.
+Model
+To implement early stopping, the minimum change in model accuracy for learning to continue
+was set to 0.05%, with a patience of 30 epochs. The average training and test accuracy for the
+MLP across five runs, using early stopping, is shown in Figure 13. The average confusion matrix
+is shown in Figure 14. A summary of the accuracy and runtime of the MLP is given in Table 5.
+17
+Zoe Cumming
+Figure 13. MLP Accuracy
+0
+1
+0 1
+Figure 14. MLP Confusion Matrix
+Table 5. Accuray and Runtime of the MLP
+Average Epochs Before Early Stopping 248.8 ± 32.2
+Average Time Per Epoch (s) 0.052
+Average Time (s) 14.81
+Average Training Accuracy (%) 99.69 ± 0.05
+Average Test Accuracy (%) 99.35 ± 0.05
+Female (0) Predictive Accuracy (%) 99.53
+Male (1) Predictive Accuracy (%) 99.03
+Performance
+Figure 13 shows the epochs where early stopping occurred in red. On average, the MLP trained
+for 284.8 epochs before early stopping (Table 5). However, this varied significantly across runs,
+with a standard deviation of 32.2 epochs (Table 5). The MLP achieved an average test accuracy
+of 99.35% ± 0.05% (Table 5). The noise in Figure 13 suggests that the models often found local
+minima, resulting in temporary decreases in model accuracy before the optimisation algorithm
+moved past these points. Using the average runtime per epoch, the average model learning time
+was estimated as 14.81 s (Table 5).
+18
+Zoe Cumming
+Therefore, the MLP achieved a higher accuracy (99.35%) than the logistic regression models
+(86.27%) and decision tree models (97.86%). In addition, the MLP required a longer learning
+time (14.81 s) than the decision tree models (approximately 3 s), however, due to early stopping,
+the MLP was learnt faster than the logistic regression models (21.43 s).
+The confusion matrix for the MLP shows that the predictive accuracy for male players was
+99.53% and the predictive accuracy for female players was 99.03% (Figure 14). While the MLP
+retained a slightly higher predictive accuracy for male players (as shown in the other models), it
+was significantly better at predicting female players. This was likely due to the ability of the MLP
+to learn complex patterns in the dataset.
+Complexity
+The MLP contained 8281 trainable parameters. Therefore, the MLP is inherently more complex
+than the logistic regression models (46 parameters) and decision trees models (non-
+parametric).
+The MLP had minimal bias and was not underfitting the data, which is reflected in the high
+model accuracy of 99.35%. The standard deviation of the MLP shown in Figure 13 suggests that
+there was some overfitting in the model. However, this standard deviation remained low
+(0.05%), likely due to the regularisation of the MLP using dropout and early stopping. Therefore,
+the overfitting and variance of the MLP were also minimal.
+Interpretability
+MLPs are not highly interpretable models. It is difficult to describe the specific purpose of all
+8281 trainable parameters of the MLP. In addition, it is difficult to justify all the user defined
+parameters of an MLP, unless each parameter is tested empirically for the specific dataset.
+19
+Zoe Cumming
+Conclusion
+This report successfully accomplished the following objectives.
+1. Dimensionality reduction.
+2. Evaluating the performance of the reduced-dimension dataset using logistic regression
+and decision trees.
+3. Evaluating the performance of a complex MLP model.
+Based on the objectives, the following conclusions can be made.
+1. Using the Kaiser Criterion, principal component analysis was able to significantly
+reduce the number of dimensions in the TTSWING dataset from 45 to 11. However, this
+retained just 78.31% of the variance from the original dataset.
+2. PCA obscured and removed important, low-variance features of the original TTSWING
+dataset for predicting player gender. Therefore, the reduced-dimension dataset had
+lower accuracies (75.82% and 91.38% for the logistic regression and decision tree
+models, respectively) than the normalised original dataset (86.27% and 97.86% for the
+logistic regression and decision tree models, respectively). Dimensionality reduction
+allowed the logistic regression models to be learnt significantly faster than those learnt
+on the normalised original dataset (80-fold decrease in learning time). However, to
+maximise model performance, the number of principal components had to double to
+22, or the models had to be trained on the normalised original dataset.
+3. Finally, using an MLP learnt on the normalised original dataset, higher accuracies were
+achieved when predicting player gender (99.35%) than those achieved with logistic
+regression (86.27%) or decision tree models (97.86%). However, the MLP was more
+complex and therefore lacked the interpretability of the logistic regression and decision
+tree models.
+20
+Zoe Cumming
+Appendix
+Appendix 1. Relationship Between newv Values and Remaining Features
+21
+Zoe Cumming
+22
+Zoe Cumming
+23
+Zoe Cumming
+24
+Zoe Cumming
+25
+Zoe Cumming
+26
+Zoe Cumming
+Appendix 2. Runtime Data for Logistic Regression Models
+Average Accuracy
+Average Average
+Accuracy Training and Training Time
+Dataset Model Accuracy Training
+(%) Time (s) Across All Models
+(%) Time (s)
+(%, s)
+74.62 0.256
+74.54 0.262
+L1 74.51 ± 0.257 ±
+74.35 0.190
+Regularisation 0.29 0.037
+74.78 0.297
+74.25 0.282
+75.69 0.250
+76.02 0.211
+L2 75.82 ± 0.239 ±
+75.80 0.199
+Regularisation 0.26 0.029
+76.16 0.264
+Reduced- 75.42 0.273
+74.78, 0.259
+Dimension 74.61 0.272
+74.54 0.280
+74.52 ± 0.282 ±
+Elastic Net 74.54 0.231
+0.22 0.031
+74.80 0.319
+74.13 0.311
+74.25 0.205
+74.35 0.258
+74.28 ± 0.259 ±
+None 74.28 0.281
+0.20 0.031
+74.56 0.297
+73.94 0.254
+86.27 23.337
+86.53 23.118
+L1 86.27 ± 23.14 ±
+86.40 22.986
+Regularisation 0.18 0.194
+86.18 22.882
+85.99 23.383
+86.24 15.394
+86.45 16.105
+L2 86.25 ± 15.781±
+86.39 15.203
+Regularisation 0.17 0.403
+86.21 16.192
+Normalised
+85.97 16.010
+Original 86.26, 21.433
+86.26 21.979
+(No PCA)
+86.52 22.875
+86.27 ± 22.727
+Elastic Net 86.40 22.413
+0.18 ± 0.487
+86.17 22.971
+85.99 23.397
+86.22 24.118
+86.47 23.851
+86.24 ± 24.081
+None 86.35 23.802
+0.16 ± 0.303
+86.12 23.987
+86.01 24.646
+27
+Zoe Cumming
+Appendix 3. Accuracy and Runtime Data for Modified Logistic Regression Model
+Average Average Accuracy and
+Average
+Dataset Model Training Time Training Time (All Models)
+Accuracy (%)
+(s) (%, s)
+L1
+81.67 ± 0.18 0.426 ± 0.019
+Regularisation
+L2
+81.69 ± 0.21 0.505 ± 0.049
+Regularisation
+Reduced-
+Dimension 81.68, 0.475
+(22 PCs)
+Elastic Net 81.68 ± 0.19 0.511 ± 0.057
+None 81.68 ± 0.24 0.457 ± 0.040
+28
+Zoe Cumming
+Appendix 4. Runtime Data for Decision Tree Models
+Average Average
+Accuracy Training
+Dataset Model Accuracy Training Time
+(%) Time (s)
+(%) (s)
+79.10 0.590
+79.49 0.560
+79.22 ±
+5 78.79 0.692 0.601 ± 0.049
+0.28
+79.57 0.605
+79.13 0.602
+91.07 1.497
+90.97 1.393
+91.13 ±
+25 91.40 1.564 1.491 ± 0.062
+0.17
+90.97 1.488
+91.24 1.511
+91.57 1.322
+91.11 1.420
+91.34 ±
+125 91.44 1.548 1.442 ± 0.093
+0.16
+91.24 1.397
+Reduced 91.33 1.521
+Dimension 91.55 1.328
+91.34 1.400
+91.38 ±
+625 91.36 1.503 1.413 ± 0.065
+0.10
+91.25 1.390
+91.41 1.446
+91.59 1.321
+91.27 1.409
+91.35 ±
+3125 91.39 1.496 1.423 ± 0.077
+0.19
+91.02 1.502
+91.46 1.387
+91.19 1.650
+91.15 1.518
+91.13 ±
+15625 91.00 1.501 1.553 ± 0.070
+0.08
+91.09 1.493
+91.21 1.602
+86.73 1.501
+86.89 1.516
+86.84 ±
+5 86.46 1.505 1.510 ± 0.008
+0.22
+87.01 1.506
+87.09 1.521
+Normalised
+97.93 3.033
+Original (No
+97.67 2.966
+PCA) 97.83 ±
+25 97.95 3.012 3.004 ± 0.033
+0.10
+97.78 2.972
+97.82 3.037
+97.99 97.84 ± 2.960
+125 2.977 ± 0.034
+97.62 0.13 3.035
+29
+Zoe Cumming
+97.95 2.959
+97.82 2.952
+97.85 2.980
+98.06 2.993
+97.58 3.012
+97.85 ±
+625 97.99 2.983 2.978 ± 0.027
+0.18
+97.72 2.946
+97.90 2.955
+97.89 2.934
+97.70 2.962
+97.83 ±
+3125 97.96 2.986 2.966 ± 0.020
+0.09
+97.78 2.969
+97.80 2.978
+98.05 2.996
+97.62 2.955
+97.86 ±
+15625 97.94 3.025 3.005 ± 0.031
+0.15
+97.80 3.031
+97.91 3.020
+30
+Zoe Cumming
+Appendix 5. Accuracy and Runtime Data for Modified Decision Tree Model
+Average Training
+Dataset Model Accuracy (%)
+Time (s)
+5 80.55 ± 0.19 1.043 ± 0.022
+25 92.77 ± 0.32 2.815 ± 0.032
+Reduced- 125 92.63 ± 0.22 2.886 ± 0.038
+Dimension (22 PCs) 625 92.52 ± 0.21 2.902 ± 0.042
+3125 92.67 ± 0.29 2.877 ± 0.032
+15625 92.65 ± 0.21 2.901 ± 0.015
+31

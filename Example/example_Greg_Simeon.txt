@@ -1,0 +1,690 @@
+COMP7703 Assignment 1
+Semester 1, 2025
+Greg Siemon
+May 30, 2025
+Table of contents
+1 Introduction 1
+2 Understanding the Dataset 2
+2.1 Dataset Quality . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+2.2 Variables . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+2.2.1 Discrete Variables . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+2.2.2 Continuous Variables . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+2.3 Variable Scaling . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.4 Dimensionality reduction techniques . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.5 Dataset Summary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+3 Model and Predicted Variable Selection 9
+3.1 Training, Validation and Test Datasets . . . . . . . . . . . . . . . . . . . . . . . . 9
+4 Model Training and Evaluation 11
+4.1 Simple Decision Tree . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+4.1.1 Model Accuracy Metrics . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+4.2 Random Forest Model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+4.3 Boosted Tree Model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+4.4 Model performance on Test dataset . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+5 Conclusions 28
+References 29
+i
+List of Figures
+2.1 Discrete variable distributions in TTSwing dataset . . . . . . . . . . . . . . . . . 4
+2.2 holdRacketHanded - Male (gender = 0) vs Female (gender = 1) . . . . . . . . . . 5
+2.3 height distribution - Male (gender = 1) vs Female (gender = 0) showing signifi-
+cantly different distributions compared to the “normal” looking one for height in
+Figure 2.1. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.4 Continuous variable distributions in TTSwing dataset . . . . . . . . . . . . . . . 6
+2.5 Correlation plot with retained variables. . . . . . . . . . . . . . . . . . . . . . . . 7
+4.1 Permutation Importance for weight (Balanced Accuracy) . . . . . . . . . . . . . . 13
+4.2 Confusion Matrix for weight (row normalised) . . . . . . . . . . . . . . . . . . . . 13
+4.3 Permutation Importance for testmode (Balanced Accuracy) . . . . . . . . . . . . 14
+4.4 Confusion Matrix for testmode (row normalised) . . . . . . . . . . . . . . . . . . 14
+4.5 Permutation Importance for teststage (Balanced Accuracy) . . . . . . . . . . . . 15
+4.6 Confusion Matrix for teststage (row normalised) . . . . . . . . . . . . . . . . . . 16
+4.7 Random Forest Parallel Cordinate Plot showing Randomised Parameter Search
+iterations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+4.8 Random Forest Slice Plot showing Randomised Parameter Search Iterations . . . 19
+4.9 Random Forest Randomised Parameter Search Parameter Importance . . . . . . 20
+4.10 Random Forest Permutation Importance (teststage) . . . . . . . . . . . . . . . . 21
+4.11 Random Forest Confusion Matrix (teststage) (Row Normalised) . . . . . . . . . . 22
+4.12 AdaBoost Slice Plot showing Randomised Parameter Search Iterations . . . . . . 23
+4.13 AdaBoost Slice Plot showing Hyperparameter Importances . . . . . . . . . . . . 24
+4.14 Contour Plot showing Randomised Parameter search space . . . . . . . . . . . . 25
+4.15 Adaboost Parameter Importance (teststage) . . . . . . . . . . . . . . . . . . . . . 25
+4.16 Adaboost Confusion Matrix (teststage) . . . . . . . . . . . . . . . . . . . . . . . . 26
+4.17 AdaBoost - Confusion Matrix - Test Dataset (Row Normalised) . . . . . . . . . . 26
+4.18 AdaBoost - Confusion Matrix - Test Dataset . . . . . . . . . . . . . . . . . . . . 27
+ii
+List of Tables
+4.1 Simple Decision Tree Balanced Accuracy (10-Fold Cross Validation) . . . . . . . 12
+4.2 Random Forest Hyperparamter selection and ranges . . . . . . . . . . . . . . . . 17
+4.3 Random Forest Optimal Hyperparamter Values . . . . . . . . . . . . . . . . . . . 20
+iii
+1 Introduction
+A dataset ttswing.csv, based on Chou et al. (2023) has been provided, containing measurements
+from 93 subjects who swung a table tennis racket 50 times in an experiment. The subjects were
+drawnfromapopulationofTaiwaneseTableTennisplayers“whohaveeithermajoredinphysical
+education or won medals in important competitions” (Chou et al. (2023)). Demographic data
+(Age, Height, Weight, Years of Playing and Handedness/Racket Holding Hand) was registered
+andthenanonymisedbygroupingthedataintotwoorthreecategories. Swingdatawascollected
+during each swing by 9-axis sensors that were installed in the handles of table tennis rackets
+(Chouetal. (2023)). ThisdatawasthensummarisedintoMean,Variance,Maximum,Minimum
+and Root Mean Square summary statistics for most measurements. Some additional analysis of
+the resulting data distributions such as the skew and kurtosis was also collected along with more
+advanced signal processing such as the Fast Fourier Transform (FFT), Spectral Entropy (SE)
+and Power Spectral Density (PSD). Lastly, as multiple experiments were carried out, specific
+experiment parameters were recorded:
+• Test Mode: Swing in Air, Full Power Stroke and Stable Hitting
+• Test Stage: For Test Mode 1 (i.e. Full Power Stroke), Test Stage represents the “speed”
+of the ball served at a subject either low, medium or high. The Test Stage is zero if
+𝑇𝑒𝑠𝑡𝑚𝑜𝑑𝑒 ≠ 1.
+The paper that Chou et al. (2023) wrote discusses how this data may be used to train machine
+learning algorithms and they present results predicting a variety of demographic information
+based on the swing characteristics using a number of commonly used techniques such as Neural
+Networks, Decision Trees, k-Nearest Neighbour, Suport Vector Machines, Random Forests, Lo-
+gistic Regression and Naive Bayes. Their models were largely untuned and while some methods
+performed relatively well, the obvious question is: How well could they do if they were tuned
+properly? Secondly, there are some variables that the authors did not attempt to predict such
+as the ball speed category during Test Mode 1.
+This report will firstly attempt to verify some of the original findings and then attempt to
+tune the machine learning algorithms to see well the resulting model generalises to unseen data.
+Specifically, it will try to answer the following research questions:
+• Are there any aspects of this dataset that may be challenging for some machine learning
+algorithms?
+• With an understanding of the dataset what type(s) of model is appropriate?
+• Whatisgoodperformanceandhowmuchcanperformancebeimprovedbyturningmachine
+learning models over default settings?
+• Can the ball speed category or the test mode swing type be predicted from the provided
+data set with high accuracy?
+• How can we understand what is happening “under the hood” in complex models?
+In addition to “good” predictive capability on unseen data, a model that is readily interpretable
+is preferred so that it can be examined and understood thoroughly.
+1
+2 Understanding the Dataset
+2.1 Dataset Quality
+The ttswing.csv file is a modified version of the one created and used by Chou et al. (2023).
+Before launching into training machine learning models, it is useful to understand what is con-
+tained in this version of the file. The dataset was imported using the Polars Python package.
+The data is organised into 51 columns and 97355 rows. Each column has a unique variable
+name. Five rows were found with a date of 0/0/1900 and all of the other columns containing
+either zero or ‘???’. Since these rows contained no useful data they were removed. The dataset
+was then checked for:
+• missing data (none found after removal of five rows above)
+• duplicated rows (none found)
+• consistent data types (none found)
+Thedatasetwasalsocheckedforduplicatedvariables. ThevaluesforhandednessandholdRack-
+etHand are identical. This isn’t really surprising as a person’s handedness would be a strong
+indicator of their preferred hand to hold a racket so only one of these variables will be useful for
+any potential model. When building a machine learning model to make predictions based on
+swing measurements, a variable name of holdRacketHand is probably going to be more mean-
+ingful than handedness. holdRacketHand will be retained and handedness will be dropped from
+the dataset.
+2.2 Variables
+The dataset has a mix of continuous and categorical variables.
+2.2.1 Discrete Variables
+Thereare13variablesinthedatasetareeithersubjectspecificidentifiers,anonymisedcategorical
+demographic data or experiment specific parameters. The variables range from subject ID, date
+of test, fileindex which appears to indicate the a unique set of swings for a given subject ID
+(data was collected multiple times for some participants) and the count of the swings in each
+unique test (1-50). Discrete variables exist for testmode (swing in air (0), full power stroke (1)
+and stable hitting (2)) and teststage which represents the speed of the ball served at a subject in
+testmode1. There arealso binaryvariablesthatdescribethe subjectssuchasgender (1=male)
+Chou et al. (2023), handedness (1 = right hand) Chou et al. (2023) as well as which hand is
+used to hold the racquet, holdRacketHand. Age, height, weight and the number of years playing
+tables tennis are grouped into three ordinal categories ‘low’, ‘medium’ and ‘high’ to preserve
+participants privacy.
+The aim of this project is to build a model that generalises well to unseen data. That means
+that in the future data may not be collected in the same way as the original dataset eg from
+2
+competitionsratherthancontrolledexperiments. Therefore,someofthevariablesinthisdataset
+will not be useful in training, validation or testing of the model. For example, the subject id,
+date and the fileindex are purely administrative variables. There’s nothing to suggest that a
+subject’s swing characteristics would be or should be related to a particular date, ordering of
+the data or the subject’s identification or that new data would necessarily use the same values.
+These variables will be dropped. Note that count has been retained for now. The count variable
+is the swing number in a given experiment, recall that the subjects were asked to swing the
+racket 50 times. It is possible that during those 50 swings players may experience some fatigue
+when the count approaches 50 and this variable may be a way of informing the model of how a
+swing may change due to fatigue. The importance of this variable (or not) can be inferred using
+model training information later in the report.
+It’s useful to view the distribution of the categorical variables to see if there are any concerns.
+Figure 2.1 shows a simple histogram of 8 categorical variables. While age, playYears, height
+and weight all look roughly normal there is a significant imbalance in the holdRacketHanded
+variable, with the data biased toward right handers (holdRacketHanded = 1). This isn’t un-
+expected as left handers make up only 10 to 15% of the population in Western countries, but
+in parts of Asia the reported percentage of left handers is much lower, with Taiwan only 5.2%
+(Ocklenburg (2023)), making it one of the lowest in the world. So in this dataset left handers
+are potentially overrepresented by as much as three times what is reported in the Taiwanese
+general population. Similarly, the number of observations from males and females is biased to-
+ward males approximately 60%/40%. As a further complication, the proportion of left handers
+(holdRacketHanded = 0) appears to be higher in females (gender = 0) than males (gender = 1)
+(Figure 2.2).
+WhileAge,Weight,HeightandplayYearsareallapproximatelynormallydistributedasanentire
+dataset these variables show entirely different distributions when further breaking them down
+by other characteristics such as gender. For example, the height (Figure 2.3) shows that there
+are very few female (gender = 0) players with a ‘high’ height. It will be important to keep all of
+thesevariablesinthedatasettogivetheMachineLearningtoolsasmuchinformationaspossible
+if they are used as predictors. Care will need to be taken to select a machine learning algorithm
+and loss metrics that is able to work well with imbalanced data or can be encouraged to pay
+attention to minority classes through weighting of loss values. Rigorous evaluation of the output
+will also be required to verify that the model has not just learnt the dominant classes. If the
+model output is not acceptable, then resampling methods may be required to either up-sample
+the minority classes or down-sample the majority class e.g. SMOTE (Chawla et al. (2002)).
+The testmode data seems to indicate that the majority of the swing data has been collected
+in the Full Power Stroke mode with the subject hitting a ball that has been served at one of
+3 different speeds (teststage = 1, 2 or 3) (Chou et al. (2023)). A teststage = 0 indicates that
+testmode is one of Swing in Air or Stable Hitting.
+2.2.2 Continuous Variables
+The remaining variables in the dataset have continuous values. There are four variables labelled
+as‘newv’wherexiseither1, 2, 3or4. Itisnotknownwhatthesevariablesrepresentorwhether
+they are related to the dataset at all. A visual inspection of each against the demographic
+variables (an example is shown in Figure 2.4), showed that the distributions were the same
+regardless of gender, age, height, weight, holdRacketHanded. There was also no difference in
+the distributions when broken down by teststage or test mode. A working hypothesis is that,
+since these variables seem to have little correlation with the demographic data, these variables
+may be entirely unrelated to the dataset. If there was some correlation the distributions would
+3
+Figure 2.1: Discrete variable distributions in TTSwing dataset
+4
+Figure 2.2: holdRacketHanded - Male (gender = 0) vs Female (gender = 1)
+Figure 2.3: height distribution - Male (gender = 1) vs Female (gender = 0) showing significantly
+differentdistributionscomparedtothe“normal”lookingoneforheightinFigure2.1.
+5
+show some differences. The only other possibility is that there is some relationship to the swing
+data. The variables will be retained for now but will be monitored to see if they can add any
+predictive capability to the model.
+Figure 2.4: Continuous variable distributions in TTSwing dataset
+34 variables represent summarised swing data. 17 of them start with ‘a’ which, according to
+(DEPhantom (2025)) means they are associated with acceleration measurements in the x, y and
+z planes. The other 17 have names that start with g which to the same source indicates that the
+variables are related to angular velocity around the x, y and z axes due to turning forces. It is
+worth having a quick look at a correlation heatmap to see what linear correlation exist between
+them. The discrete variables have been included as well. Figure 2.5, show that the continuous
+variables generally exhibit a weak linear correlation with most of the other variables in the
+dataset. There are some exceptions, particularly the FFT (_fft) and PSD (_psdx). ax_mean
+(Mean Acceleration in the x direction?) seems to have the strongest linear relationships with
+other variables. It is likely that the swing data will become the predominant set of predictors
+for the machine learning models later in the report so its important to discuss correlation of
+predictors.
+It should be noted that the newv variables appear to have zero correlation with any of the
+continuous variables. While this visualisation does not exclude higher order relationships in the
+dataset, it shows that there are some simple relationships in the data. In machine learning,
+correlation between features can result in feature importance being understated as some of the
+information is spread across multiple variables contribute to an outcome. As this issue is also
+like to occur in non-linear relationships between features no variables will be removed from the
+dataset for now.
+2.3 Variable Scaling
+There is a significant scaling issue when it comes to this dataset. Variables such as the power
+spectral density have values of the order of 109 while kurtosis variables are of the order 3. With
+such a large difference it is likely that variables with inherently large values could dominate over
+smaller ones making the model less likely to choose the variables that actually contribute to the
+outputs. The dataset should be standardised before training a model.
+2.4 Dimensionality reduction techniques
+While it is tempting to reduced the number of features in this dataset using Principal Com-
+ponenets Analysis (PCA) (Hotelling (1933)) or a similar dimensionality reduction technique, it
+will only be of assistance if the data is linearly correlated. Secondly, the conversion features into
+and out of Principal Component space, while not diﬀicult, makes any resulting model harder
+6
+Figure 2.5: Correlation plot with retained variables.
+7
+to interpret. For now, dimensionality reduction won’t be considered until some of the model
+output is examined.
+2.5 Dataset Summary
+Severaladministrativevariableswereremovedfromthettswing.csv datasetalongwiththehand-
+edness feature as it was a duplicate of the feature holdRacketHanded. newv variables are likely
+to be unrelated to the any of the features but have been retained for now in case there is some
+higher order relationship with swing data. The demographic variables, such as handedness and
+gender show signs of imbalanced samples, but even variables such as height or weight exhibit
+imbalanced data when segregating data by another demographic data feature such as age. Most
+of the swing data features exhibit weak correlation with other variables but a couple do seem
+to have stronger relationships. It is also possible that non-linear relationships exist amongst the
+features and this will need to be taken into account with the model analysis.
+8
+3 Model and Predicted Variable Selection
+Chou et al. (2023) constructed a number of models that were focuses on predicting the demo-
+graphic variables in the dataset. That’s perfectly reasonable and it appears that they wanted
+to use their dataset to predict the characteristics of the person swinging the racket. In order
+to verify that the dataset used in this report generates similar results, it would be useful to
+predict one of those variables along with the settings they used. Duplicating their work may be
+useful but it isn’t very interesting if that is all that is achieved. Is it possible to predict some
+of the experimental conditions solely from the swing and demographic data? For example, is
+it possible to predict the speed of the ball (teststage) in testmode = 1 be predicted with high
+accuracy? What features are important? Since these are categorical variables the focus will be
+on classification models. This is the aim for the rest of the report.
+Thenextquestioniswhatmodelshouldbeusedonthisdata. Giventheidentifiedimbalancesin
+thedemographicdataagoodchoiceofmodelclasswouldbeonethatisrobusttodataimbalance
+orhasmechanismstoaccountforitwithoutneedingtolookatresamplingtechniques. “Datasets:
+Imbalanced Datasets | Machine Learning” (n.d.) contains some guidance for machine learning
+with imbalanced datasets including:
+• Class Weighting or Cost-Sensitive Learning to force the model to “pay attention” to mi-
+nority classes
+• Using models that can handle imbalanced data e.g. Tree Models (Random Forest or Deci-
+sion Trees), Neural Nets or Ensemble Methods (AdaBoost, XGBoost)
+• Using appropriate evaluation metrics e.g. Precision, Recall, F1-Score, AUC-ROC, etc over
+measuressuchasaccuracywhichmaynotcapturepoorpredictionsintheminorityclasses.
+It seems sensible to focus on tree based models. They have the advantage over neural nets of
+being more readily interpretable and computational requirements are lower (“1.10. Decision
+Trees” (2025)). Tree models are also able to model complex non-linear relationships well out of
+the box.
+Chouetal. (2023)statethattheysplittheirdatabytestmodebeforecreatingseparatetrainand
+test datasets. That’s an interesting piece of information. Using a simple decision tree, perhaps
+its possible to understand the reason for this.
+3.1 Training, Validation and Test Datasets
+ThecleanedttswingdatasetwillbesplitintoTraining(60%),Validation(15%)andTestdatasets
+(25%). 10-fold cross validation will be used predominantly for validation purposes but for
+investigating certain model results in detail a validation set can be used leaving the test data
+untouched until the final model has been trained.
+This is achieved through the train-test-split method from the scikit-learn Python package (Pe-
+dregosaetal. (2011)). Thedatasetisshuffledbefore beingsplitintotraining-validationandtest
+datasets and then again to split the training-validation set into separate training and validation
+data.
+9
+TheyvariablesherewillmatchtheonesselectedbyChouetal. (2023)i.e.gender,age,playYears,
+height, weight, holdRacketHanded and testmode. No dummy variables have been created as the
+categorical variables such as gender or holdRacketHanded are already binary, while the others
+are considered ordinal categorical variables.
+10
+4 Model Training and Evaluation
+4.1 Simple Decision Tree
+A simple Decision Tree Classifier from sklearn (Pedregosa et al. (2011)) with default values
+(min_samples_per split = 2 meaning that we’ll get a fully grown tree and quality of split
+metric set to ‘gini’) seems like a logical place to start in the tree model domain. This is almost
+certainly going to result in an over-fitted model but this is a simple way to get started. The list
+of target variables was removed from the training and validation X data leaving only the swing
+data, the target variable was the only variable retained in the y dataset. The X data was then
+standardised using a MinMaxScaler that will normalise the data into a range [0,1] but will leave
+any data distributions untouched. This is preferred to a StandardScaler which assumes that the
+features are normally distributed. Note that for interest I did try using the StandardScaler as a
+lot of distributions look mostly normal and there wasn’t a lot of difference in the results. The
+MinMaxScaler is used for the remainder of the report.
+The scaled data was then used to fit a DecisionTree model for each target feature. It would have
+been nice to do all of this in one step as scikit-learn does have the ability to fit multioutput or
+multiclass models but unfortunately their code is broken when trying to fit both at once. A for
+loop was used to achieve a similar outcome.
+4.1.1 Model Accuracy Metrics
+Before continuing the investigation, thought needs to go into assessing how well a model fits
+the data. For a binary classifier a simple accuracy score e.g % predictions correct would be
+suﬀicient. In this case, where there is some evidence of imbalances in the data, another metric
+is worth considering that will take errors in minority classes into account resulting in a “fairer”
+measure of the model performance. An F1 score, is often recommended for imbalanced data
+(“Classification: Accuracy, Recall, Precision, and Related Metrics | Machine Learning” (2025))
+as it focuses more on True Positives which can be important in some situations and it can
+be used to treat all classes equally via a Macro F1 score that is the arithmetic mean of all.
+However, in this situation it is important to classify both True Positives and True Negatives
+correctly. A balanced accuracy score is therefore more appropriate and it is able work well with
+imbalanceddata(Olugbenga(2022))and(“3.4. MetricsandScoring: QuantifyingtheQualityof
+Predictions” (2025)). To obtain an estimate for the model accuracy with new data 10-fold cross
+validation using the validation data set was used to compute the mean and standard deviation
+of the expected balanced accuracy of the model.
+The results are shown in Table 4.1. Most target variables are predicted with around 70%
+accuracy. Exceptions to this are holdRacketHanded (87%) and testmode (95%). In general
+these are lower than the results reported by Chou et al. (2023), primarily because they split
+their data when modelling most target variables by testmode first. In effect they force this
+feature to be the first couple of decisions and then fitted their model. I allowed testmode to be
+included as a feature and retrained the model, but the model did not make use of it. It appears
+that splitting first by testmode achieves a result that ultimately results in a more optimal set of
+11
+splits than the Decision Tree algorithm chooses for itself. Since the Decision Tree Algorithm is a
+greedy one, it must be choosing a different variables that results in a lower score than testmode
+can achieve.
+To see what variables the model is most sensitive to, permutation importance was used to
+determine the most important variables. Due to the number of features in the dataset, feature
+importance wasn’t chosen as the scikit-learn documentation suggests that the results can be
+misleading (“Feature Importances with a Forest of Trees” (2025)). Permutation importance
+randomly shuffles a features values (here 30 times) and computes the change in the model’s
+score indicating how important the feature is to the model. The higher the decrease the greater
+the importance. The top 15 features were included with a box plot showing the range of results
+for each feature. In the interests of brevity, the focus will be on permutation importance plots
+and also confusion matrices for the model with the highest and lowest mean balanced accuracy
+scores and the feature of interest, the teststage.
+Table 4.1: Simple Decision Tree Balanced Accuracy (10-Fold Cross Validation)
+Target Variable Mean 95% CI
+gender 0.7794 (0.7713, 0.7875)
+age 0.715 (0.7019, 0.728)
+playYears 0.7186 (0.703, 0.7342)
+height 0.7114 (0.703, 0.7199)
+weight 0.6848 (0.6735, 0.6962)
+holdRacketHanded 0.8726 (0.8583, 0.8868)
+testmode 0.9464 (0.9391, 0.9538)
+teststage 0.7511 (0.7423, 0.7598)
+The permutation importance plot in Figure 4.1 for a simple decision tree that have been fitted
+to the weight data shows that the features ay_mean and az_rms are responsible for about a
+thirdofthebalancedaccuracyscoreof0.6848. Theremainderofthescorecomesfromarangeof
+other variables contributing around 5-7% of the total balanced accuracy score. Acceleration in
+the y and z directions may be lower for heavier people which is why those features are dominant
+in the model but the relationship is not a strong one. The row normalised confusion matrix in
+Figure 4.2, generated using the validation dataset shows that the fraction of observations that
+arecorrectlypredictedisapproximatelythesameatabout70%foreachclassandapproximately
+15% are incorrectly predicted as being in one of the other classes. While not shown, the number
+of observations in each class is also roughly equal.
+Contrasting Figure 4.1 with Figure 4.3, there are three strong contributors to the high balanced
+accuracy score of 0.9464. g_entropy, a_min and g_mean are the strongest contributors to the
+balancedaccuracyscore. Thisseemstosuggestthatswingsineachtestmode(recallthattheyare
+either swing in air, full power or stable hitting) and that the angular velocity and the minimum
+acceleration can describe a large part of the different swings in the feature space. Note that
+the permutation importance drops off quite quickly unlike the weight permulation performance
+plot where a large number of variables contributed above 5% of the balanced accuracy. Here
+the majority of the balanced accuracy scores mainly comes from a small number of features.
+Figure 4.4 is the testmode confusion matrix. As discussed above, the majority class for this
+feature is testmode = 1 which represents a full power stroke. 98% of those strokes were correctly
+predicted while only 91% of the stable hitting mode (testmode = 2) were correctly identified.
+Swingingtheracketinair(testmode=0)waspredictedcorrectly97%ofthetimeeventhoughit
+had the lowest number of samples in the validation dataset. The most misidentified strokes are
+12
+Figure 4.1: Permutation Importance for weight (Balanced Accuracy)
+Figure 4.2: Confusion Matrix for weight (row normalised)
+13
+Figure 4.3: Permutation Importance for testmode (Balanced Accuracy)
+Figure 4.4: Confusion Matrix for testmode (row normalised)
+14
+fullpowerstrokesthatthemodelthinksarestablehitting(161observationsoutofapproximately
+8300 data points) and 143 stable hitting strokes tha the model thinks were full power strokes.
+Figure 4.5: Permutation Importance for teststage (Balanced Accuracy)
+Interestingly, the teststage permutation importance plot has two strong contributors, the accel-
+eration and angular velocity spectral entropies, a_entropy (25%) and g_entropy (15%) respec-
+tively. They-axisangularvelocityandaccelerationtermsthenmakeupthenextfoursignificant
+variables(gy_rms,gy_var,ay_mean,ay_rmscontributingaround5%each). 10-foldCrossVal-
+idation mean balanced accuracy for this target variable was approximately 75%. The teststage
+is only valid if testmode = 1 so all datapoints that were not in that class get a testmode = 0.
+The single decision tree has done a pretty good job identifying these points, correctly classifying
+93% of them. In testmode = 1 (full power stroke) a ball is served at the participant. Teststage
+then refers to the speed category for the ball when it is served. The model correctly predicts
+86% of the low speed balls but then starts to struggle, only predicting the medium and high
+speed classes correctly 65% and 57% of the time. For the medium speed class it is most likely to
+think the ball was in one of the other two classes roughly 15% of the time, while for high speed
+it classifies a ball as medium speed 32% of the time.
+Thesingledecisiontreehasperformedreasonablywellallthingsconsideredbutstillsignificantly
+below Chou et al. (2023) who split their data by testmode first and then built models. The
+scikit-learn package does have an option in the DecisionTreeClassifier, class_weight = “bal-
+anced”, that calculates class weights for the y data that are inversely proportional to the class
+frequencies to try to force the model to pay more attention to minority classes. However, the
+results didn’t change significantly when this was used, with the correct class predictions chang-
+ing by at most 1% and in the case of the high speed ball class, decreased by 1%. While some
+tuning can defininately be done on a single tree to reduce overfitting and perhaps increase the
+performance on the validation set somewhat it is probably not worth the effort. Can we use a
+more sophisticated tree model and improve the balanced accuracy that way?
+15
+Figure 4.6: Confusion Matrix for teststage (row normalised)
+4.2 Random Forest Model
+Random Forest essentially do three things to improve the performance over single decision trees
+(Lindholm (2022)):
+1. They use more than one decision tree, building an ensemble model where the results are
+averaged to produce an output.
+2. Bootstraping is used to reduce the model variance without increasing the bias.
+3. Arandomsubsetofthefeaturesisusedtosplitthedataateachnodewhichfurtherreduces
+the correlation between individual trees.
+There are a lot of hyperparameters that can be tuned for a random forest, these include:
+• Number of Estimators: The number of Trees in the Random Forest
+• Max Tree Depth: Maximum depth that a tree can be grown to
+• Min Samples per Split: The minimum number of samples that can be split
+• Min Samples per Leaf: The minimum number of samples that can be in a leaf node
+• Max Features per Split: The maximum number of features used in each split
+• Purity Criterion: Choose from Gini, Entropy
+Several of these could have been selected in the Decision Tree exploration above but they will
+be considered now. A rigorous search of all parameter combinations would take a considerable
+amount of time. To try to eﬀiciently determine a good set of hyperparameters, a random hy-
+perparameter seach will be carried out using the Optuna python package (Akiba et al. (2019)).
+Optuna works by creating trial variables for each hyperparameter, these have a range and a
+distribution and may include categories. A model is fit with one combination of these hyperpa-
+rameters and a scoring method is defined such as 10-fold cross validation using the validation
+set and a balanced accuracy scoring method. Rather than standard cross validation, in order
+to make the model pay more attention to minority classes a stratified k-fold cross validation
+16
+process will be used to ensure that the different classes are being represented consistently in
+each fold. All of this is defined in an objective function that returns the mean 10-fold cross
+validation score as its output for each iteration An optimizer then attempts to select the best
+combination of the hyperparameters that maximise the objective function in n iterations. The
+hyperparameters chosen and their range of values is in Table 4.2.
+Table 4.2: Random Forest Hyperparamter selection and ranges
+Hyperparameter Values
+n_estimators 5-200
+max_depth 10-50
+min_samples_split 2-32
+min_samples_leaf 1-32
+max_features sqrt or log2
+criterion gini or entropy
+class_weight balanced, balanced_subsample, None
+These values were chosen based on some initial experiments with an untuned random forest and
+also guidance in Lindholm (2022) and scikit-learn websites. The Python code for this is shown
+below:
+y_vars = [
+"gender",
+"age",
+"playYears",
+"height",
+"weight",
+"holdRacketHanded",
+"testmode",
+"teststage",
+]
+y_target = "teststage"
+X = train.select(pl.exclude(y_vars))
+y = train[y_target]
+X_minmax = minmax.fit_transform(X)
+X_val = validation.select(pl.exclude(y_vars))
+X_val_minmax = minmax.transform(X_val)
+y_val = validation[y_target]
+skf = StratifiedKFold(n_splits=10)
+def objective(trial):
+n_estimators = trial.suggest_int("n_estimators", 5, 200)
+max_depth = trial.suggest_int("max_depth", 10, 50)
+min_samples_split = trial.suggest_int("min_samples_split", 2, 32)
+min_samples_leaf = trial.suggest_int("min_samples_leaf", 1, 32)
+max_features = trial.suggest_categorical("max_features", ["sqrt", "log2"])
+17
+criterion = trial.suggest_categorical("criterion", ["gini", "entropy"])
+class_weight = trial.suggest_categorical(
+"class_weight", ["balanced", "balanced_subsample", None]
+)
+model = RandomForestClassifier(
+n_estimators=n_estimators,
+max_depth=max_depth,
+min_samples_split=min_samples_split,
+min_samples_leaf=min_samples_leaf,
+max_features=max_features,
+criterion=criterion,
+class_weight=class_weight,
+random_state=21,
+)
+model.fit(X_minmax, y)
+# metric to optimize
+score = np.mean(
+cross_val_score(
+model,
+X_val_minmax,
+y_val,
+cv=skf,
+n_jobs=3,
+scoring="balanced_accuracy",
+)
+)
+return score
+study_name = "RandomForest"
+optuna.logging.set_verbosity(0)
+storage_name = "sqlite:///{}.db".format(study_name)
+study = optuna.create_study(
+study_name=study_name,
+storage=storage_name,
+load_if_exists=True,
+direction="maximize",
+sampler=optuna.samplers.TPESampler(seed=42),
+)
+study.optimize(objective, n_jobs=5, n_trials=500, show_progress_bar=True)
+The parallel cordinate plot in Figure 4.7 shows how the various random hyperparameter per-
+mutations are related with the objective function value (balanced accuracy) on the left hand
+side. Factors such as class_weight = None clearly lead to suboptimal balanced accuracy scores.
+Darker areas are where the optimsation has focused its search and that can be seen most clearly
+18
+Figure 4.7: Random Forest Parallel Cordinate Plot showing Randomised Parameter Search it-
+erations
+on the right hand side where there are a lot of runs with n_estimators around 100 leading to
+min_samples_split of between 5 and 10. max_features = sqrt and criterion = entropy were
+favouredovertheiralternativeswhilemax_depthseemstohavebeenevenlysearchedsuggesting
+it wasn’t a significant factor.
+Figure 4.8: Random Forest Slice Plot showing Randomised Parameter Search Iterations
+A slice plot of max_depth, min_samples_leaf, min_samples_split and n_estimators shows
+the range of values explored versus the achieved objective function. Points are coloured by the
+optimisationiteration. min_samples_leafshowstheobjectivefunctionclearlytrendingdownas
+the number of samples per leaf is increased. This is to be expected as the model would become
+less complex increasing bias. Figure 4.9 shows the relative hyperparameter importance from the
+optimisation. class_weight dominates followed by min_samples_per_leaf. Most of the other
+parameters are not significant contributors to the objective function values.
+The parameters that maximised the balanced accuracy score (0.7857) through 10-fold stratified
+cross validation are:
+19
+Figure 4.9: Random Forest Randomised Parameter Search Parameter Importance
+Table 4.3: Random Forest Optimal Hyperparamter Values
+Parameter Value
+class_weight balanced
+criterion entropy
+max_depth 14
+max_features sqrt
+min_samples per leaf 2
+min samples split 9
+n_estimators 125
+The optimal values for the random forest were then used to train a model. Figure 4.10 shows
+the results of the calculation. Note that due to the 125 estimators and the fact that a random
+set of features is used in each split, the relative change in the balanced accuracy score is much
+lower than it was for the Decision Tree Above. The averaging of multiple random trees ensures
+that the removal or scrambling of one variables data as permutation importance does, doesn’t
+have a significant impact on the model output. That said, the model is most sesitive to the
+a_entropy variable which was only in the middle of the list for Figure 4.3. Lastly, a normalised
+confusion matrix (Figure 4.11) shows that there has been an increase in the class prediction
+accuracy particularly in teststage = 3 which was the worst performing class (increase from 57
+to 68%). The teststage = 0 prediction accuracy improved from 93% to 98% but the other test
+stages did not change significantly.
+20
+Figure 4.10: Random Forest Permutation Importance (teststage)
+4.3 Boosted Tree Model
+Arandomforestmodelhasimprovedtheabilitytopredictthepoorestperformingclassbyabout
+20% but is it possible to improve it further? A boosted tree model is also based on decision
+trees but instead producing many trees in parallel, the trees (usually called weak learners ie
+small trees or even stumps) are fitted successively to the residuals of the previous tree. In effect,
+subsequent trees are trying to correct for any errors in classification made by the ones that have
+comebefore(Lindholm(2022).). HeretheAdaboostalgorithmwasusedtotrytoforcethemodel
+to learn how to categorise the misclassification identified in classes teststage = 2 (medium) and
+teststage = 3 (high) ball speed classes. Again a random parameter search was executed with
+Optuna in a similar fashion to the random forest model using a decision stump as an estimator
+with the optimisation exploring two hyperparameters: n_estimators which is the number of
+successive iterations the model executes, attempting to fit the residuals of the previous model
+output and the learning rate. A 10-fold stratified cross-validation yielded poor results of only
+around 0.63. The max_depth parameter on the Decision Tree estimator was increased to two
+and then to 3 before acceptable results were achieved. The random parameter search found the
+optimal hyperparameters to be n_estimators = 461 with a learning rate of 1.016. This yielded
+a 10-fold stratified cross validation score on the validation dataset of 0.7127.
+The slice plot in Figure 4.12 shows the impact of learning rate on the value of the objective
+function (again balanced accuracy from 10-fold stratified cross validation using a separate val-
+idation set). Values close to 1 are optimal. Note that a previous run with learning rates less
+than one showed that the optimal learning rate was > 1 and so they were left out of subsequent
+optimisations. Figure 4.13, interestingly indicates that the number of estimators had a greater
+21
+Figure 4.11: Random Forest Confusion Matrix (teststage) (Row Normalised)
+impact on the optimsation than the learning rate. This is diﬀicult to see in Figure 4.12 due to
+the scatter in the n_estimators subplot.
+Given there are only two hyperparameters involved in the optimisation it is possible to generate
+a contour plot of the space explored by the optimisation processl This is shown in Figure 4.14.
+The concentration of points on the left hand edge of the plot shows where the algorithm focused
+its search. The optimal hyperparameter values were used to train an AdaBoost model. The
+permutation performance and a confusion matrix shown in Figure 4.15 and Figure 4.16. The
+permutation feature plot has a similar set of variables in the upper part of the plot to the
+random forest equivalent (Figure 4.10). The balanced accuracy score is most senstive to changes
+in g_entropy and a_entropy followed by variables representing acceleration or angular velocity
+in the y direction. The biggest difference is that a_entropy sensitivity is only sixth on the
+random forest version of the plot. Both are broadly similar to the original Decision Tree model
+output as well indicating that the models are all learning similar things about the dataset.
+The boosted tree model confusion matrix shows incremental improvement in the ability to
+accurately predict the teststage = 3 class, the highest ball speed increasing from 68% to 69%.
+ThisappearstobeasgoodascanbeachievedwiththeworkdoneisthisreportandtheAdaBoost
+model appears to perform the best out of the three candidate models.
+4.4 Model performance on Test dataset
+The test set was used to predict the teststage using the AdaBoost model and the result is shown
+in the confusion matrix in Figure 4.17. While performance in teststages = 0, 1 or 2 is inline
+with the validation data, the prediction accuracy is only 30% for teststage = 3. The model is
+predicting the majority of that class to be teststage = 2 instead of 3. The answer to the poor
+performance may lie in Figure 4.18 where it is clear that there are very few samples of teststage
+= 3 swings in the test dataset. This conclusion is that “optimal” models are overfitting on this
+class and the efforts to force the model to pay attention to this class haven’t generated the
+22
+Figure 4.12: AdaBoost Slice Plot showing Randomised Parameter Search Iterations
+desirec results. Its possible that the Decision Stump based Adaboost model was appropriate
+afterall and it should be revisited.
+23
+Figure 4.13: AdaBoost Slice Plot showing Hyperparameter Importances
+24
+Figure 4.14: Contour Plot showing Randomised Parameter search space
+Figure 4.15: Adaboost Parameter Importance (teststage)
+25
+Figure 4.16: Adaboost Confusion Matrix (teststage) (Row Normalised)
+Figure 4.17: AdaBoost - Confusion Matrix - Test Dataset (Row Normalised)
+26
+Figure 4.18: AdaBoost - Confusion Matrix - Test Dataset
+27
+5 Conclusions
+The above analysis has shown that despite some challenges with the dataset it is possible to
+select an appropriate class of models, choose an appropriate performance metric and through
+a rigorous random parameter search determine a set of hyperparameter values that maximises
+the model performance on a validation dataset. By doing this it was possible to predict the
+teststage which for values of test mode greater than zero, represents the speed of the ball served
+at the subject while the subject is performing a full power swing. The accuracy of the prediction
+decreases as the speed increases. This might actually be a problem with the experiment and
+hence it might not have been a good variable to try to predict. While the subject is trying to
+hit a ball served at them with a “full power swing” there may well be some variability from
+swing to swing and over 50 swings there may be an element of fatigure. Its likely then that
+some swings that are categoriesed as occuring in a particular teststage have charcteristics that
+look like swings in other teststages. It may be impossible to tell them apart which has been
+the challenge in training these models. That said, the model does do a relatively good job
+prediciting the class for teststage = 2 and there are only 4.5% of the observations predicted to
+be teststage = 3. The parameter importance plots suggest that the models have generally learnt
+similarfeatresinthedataanditistheentropystatisticsfollowedbymeasurements(acceleration
+and angular velocity) in the y-axis that the model is most sensitive to.
+At the beginning of this analysis, resampling techniques were mentioned as something that may
+need to be employed to ensure that there was enough data representing minority classes for the
+models to be able to learn. Its possible that this is also why it has been diﬀicult to get the
+models to learn. It is suggested that upsampling/downsampling is investigated to see if model
+performance can be enhanced.
+Having completed this work I’ve realised that I probably should have split the training dataset
+up so that specific individuals were only in the test or validation sets rather than shuffling
+the dataset from the beginning. Its possible that I have had information leakage from the
+training dataset into the validation and test datasets. I should have ensured that I did stratified
+subsamples as well to ensure that each dataset had the same class proportions as the original
+data. Given I was focused on the speed of the ball, I’ve effectively assumed that each swing is
+an independent sample. This may not be valid as there was some indication of correlation with
+the Count variable and so one swing may be correlated with others from the same subject. But
+it would be good to repeat this analysis with a different sample setup to confirm if the above
+analysis is still valid.
+Lastly, justtocloseoutthequestionofwhatarethenewvvariables. Theyneverappearedinthe
+top half of any permutation importance plot and the conclusion is that they are truely random
+variables. In future work they should be dropped from the data set entirely.
+28
+References
+“1.10. Decision Trees.” 2025. Scikit-Learn. https://scikit-learn/stable/modules/tree.html.
+“3.4. Metrics and Scoring: Quantifying the Quality of Predictions.” 2025. Scikit-Learn.
+https://scikit-learn/stable/modules/model_evaluation.html.
+Akiba, Takuya, Shotaro Sano, Toshihiko Yanase, Takeru Ohta, and Masanori Koyama. 2019.
+“Optuna: A Next-generation Hyperparameter Optimization Framework.” arXiv. https:
+//doi.org/10.48550/arXiv.1907.10902.
+Chawla, N. V., K. W. Bowyer, L. O. Hall, and W. P. Kegelmeyer. 2002. “SMOTE: Synthetic
+Minority Over-sampling Technique.” Journal of Artificial Intelligence Research 16 (June):
+321–57. https://doi.org/10.1613/jair.953.
+Chou, Che-Yu, Zheng-Hao Chen, Yung-Hoh Sheu, Hung-Hsuan Chen, and Sheng K. Wu. 2023.
+“TTSWING: A Dataset for Table Tennis Swing Analysis.” arXiv. https://doi.org/10.48550/
+arXiv.2306.17550.
+“Classification: Accuracy, Recall, Precision, and Related Metrics | Machine Learning.”
+2025. Google for Developers. https://developers.google.com/machine-learning/crash-
+course/classification/accuracy-precision-recall.
+“Datasets: Imbalanced Datasets | Machine Learning.” n.d. Google for Developers.
+https://developers.google.com/machine-learning/crash-course/overfitting/imbalanced-
+datasets. Accessed May 24, 2025.
+DEPhantom. 2025. “DEPhantom/TTSWING.”
+“Feature Importances with a Forest of Trees.” 2025. Scikit-Learn. https://scikit-
+learn/stable/auto_examples/ensemble/plot_forest_importances.html.
+Hotelling, H. 1933. “Analysis of a Complex of Statistical Variables into Principal Components.”
+Journal of Educational Psychology 24 (6): 417–41. https://doi.org/10.1037/h0071325.
+Lindholm, Andreas. 2022. “Machine Learning : A First Course for Engineers and Scientists
+/ Andreas Lindholm, Niklas Wahlström, Fredrik Lindsten, Thomas B. Schön.” In Machine
+Learning : A First Course for Engineers and Scientists. Cambridge, United Kingdom ; New
+York, NY: Cambridge University Press.
+Ocklenburg, Sebastian. 2023. “Which Country Has the Lowest Percentage of Left-Handers?
+| Psychology Today.” https://www.psychologytoday.com/us/blog/the-asymmetric-
+brain/202310/which-country-has-the-lowest-percentage-of-left-handers.
+Olugbenga, Motunrayo. 2022. “Balanced Accuracy: When Should You Use It?” Neptune.ai.
+Pedregosa, F., G. Varoquaux, A. Gramfort, V. Michel, B. Thirion, O. Grisel, M. Blondel, et al.
+2011. “Scikit-Learn: Machine Learning in Python.” Journal of Machine Learning Research
+12: 2825–30.
+29

@@ -1,0 +1,604 @@
+COMP4702
+Table Tennis Swing Analysis
+Cameron Miller
+1
+Table of Contents
+Assignment Aims and Objectives ................................................................................. 3
+Exploratory Data Analysis .............................................................................................. 3
+Dataset Overview ............................................................................................................................ 3
+Dataset Cleaning ............................................................................................................................. 4
+Target Variable Distribution ........................................................................................................ 5
+Numerical Feature Analysis .......................................................................................................... 6
+Correlation Matrix .......................................................................................................................... 8
+Preparing for Study ........................................................................................................................ 9
+Dropping Selected Features .......................................................................................................... 9
+Model Selection .............................................................................................................................. 10
+Model 1: K-Nearest Neighbours (KNN) ................................................................. 10
+Introduction .................................................................................................................................... 10
+Modelling ......................................................................................................................................... 10
+Analysis & Results ........................................................................................................................ 11
+Overall Results ............................................................................................................................... 15
+Model 2: Multiclass Logistic Regression ................................................................ 16
+Introduction .................................................................................................................................... 16
+Modelling ......................................................................................................................................... 16
+Results ............................................................................................................................................. 18
+Model 3: MLP Neural Network .................................................................................. 20
+Introduction .................................................................................................................................... 20
+Modelling ......................................................................................................................................... 21
+Results ............................................................................................................................................. 22
+Conclusion ........................................................................................................................... 24
+References ........................................................................................................................... 25
+2
+Assignment Aims and Objectives
+The objective of this assignment is to apply machine learning techniques to develop models
+that can predict features about the table tennis players from their recorded swing data. This
+will be achieved by evaluating and comparing different supervised machine learning models
+on their ability to predict different features of the data based on unseen data.
+Before attempting to predict certain features from the data, applying machine learning
+models and evaluating machine learning models it is important to first analyse the supplied
+table tennis swing data and get a ‘feel’ for the data. This is called exploratory data analysis
+(EDA).
+Exploratory Data Analysis
+Dataset Overview
+Before beginning the study, it is important to understand the data we will be working with
+in this investigation and identify any missing data values from the table tennis swing data.
+To do this we begin by analysing the data using several data analysis packages in python
+such as pandas, seaborn and matplotlib.
+The data contains over 97,000 entries consisting of both numerical and categorial features as
+well as some miscellaneous data used in the study such as dates and row ids. The numerical
+features contained in the data are predominantly obtained through the 9-axis sensor that
+was used to collect data during the study.
+Some of the features from the dataset have been summarised in Table 1 below to provide
+some context to the study:
+Feature Description Feature Type
+Test mode The type of swing the player made. These are swinging in Categorical
+the air, full power stroke, and stable hitting Nominal
+Test stage Unclear as to what this represents. Categorical
+Nominal
+File index Unclear as to what this represents. Categorical
+Nominal
+Count The swing number of each player. Each player had 50 Numerical
+swings. discrete
+Inertial measurement Acceleration and gyroscope measurements in the x,y and z Numerical
+unit sensor data directions. The mean, average, variance, rms, min and continuous
+max of these swing values has been included.
+3
+Also transformed values are included for the study. For
+example, fast Fourier transformed data.
+Age Categorised into low, medium and high age buckets. Categorical
+ordinal
+Gender Male or Female. Categorical
+Nominal
+Play years Categorised into low, medium and high playing years. Categorical
+ordinal
+height Categorised into low, medium and high height categories. Categorical
+ordinal
+weight Categorised into low, medium and high weight categories. Categorical
+ordinal
+Handedness Whether the player is left or right-handed. Categorical
+Nominal
+Newv{1, 2, 3, 4} Unknown quantities. Numerical
+continuous
+Hold Racket Hand Either the left or right hand the player was holding the Categorical
+racket in. Nominal
+Table 1 - Dataset Feature Exploration
+Dataset Cleaning
+From the dataset feature exploration above it is interesting to note that there has been four
+new unknown numerical features added (newv1 – newv4). Since the aim of this study is to
+predict features from recorded swing data these features will be dropped as it is unclear as
+to their relationship to the study, they may just be measuring noise or be unrelated to the
+study entirely. For the sake of argument, if these features were used in the study and there
+was a strong ability to predict the target variable with these features it would still carry no
+usable insights as it is unclear what these quantities represent.
+We can also remove the date and ID columns as these were used as identifiers assigned to
+each record in the data set. They add no new information about the target variable as they
+do not represent any intrinsic or learned pattern. Including these columns could lead to
+overfitting if the models trained in the study learn meaningless patterns from these columns.
+This would mean the model would not generalise well beyond the training data.
+Another important data cleansing operation to do is to identify any missing or incorrectly
+entered data as this may adversely affect our modelling later. There are four rows where
+data has not been correctly entered where the values are either 0 or “???”. We can safely
+drop these entries as they only represent 4 out of 97355 entries.
+Upon getting a feel for the types of data collected through the feature exploration in Table 1
+if would be interesting to know whether we can predict how long a person has been playing
+table tennis. I.e. the question this study aims to answer is:
+1. Based on the available features from the dataset is it possible to predict how long
+they have played table tennis (low, medium high)?
+4
+Now that we have a target variable in mind, we can tailor the remaining EDA to this target
+variable as this problem is a multiclass classification problem so we should analyse the data
+accordingly.
+Target Variable Distribution
+Understanding the distribution of our target Variable (play years) is important to analyse
+early so we can detect class imbalance in our data. This is important because an imbalance
+in the dataset can bias the model towards predicting the majority class. Figure 1 below
+shows a histogram of the distribution of the play years variable:
+Figure 1 - Distribution of target variable
+Looking at Figure 1 above we can identify above that the majority class is the medium play
+years and represents about 54.3% of the dataset. There are many sources that all have
+different metrics for detecting imbalanced data sets since visually it looks like the dataset
+might be imbalanced favouring medium play years.
+In a developer article from google on imbalanced datasets [Google Developers, 2025] they
+provide generally accepted ranges for different degrees of imbalance. This is displayed below.
+Percentage of data belonging to minority class Degree of imbalance
+20-40% of the dataset Mild
+1-20% of the dataset Moderate
+<1% of the dataset Extreme
+Table 2 - Ranges of Imbalance (From Google Machine Learning)
+5
+The minority class in this case is the low play years class. Using the above table suggests a
+mild degree of imbalance in the play years class. The fact that the dataset is mildly
+imbalanced suggests that sampling techniques such as s Synthetic Minority Oversampling
+Technique (SMOTE), down sampling or upweighting may not be required. As a preliminary
+plan, we can train on the original data and if the models perform poorly, we can apply
+sampling techniques to try and overcome the problems caused by imbalanced datasets.
+Using SMOTE or other balancing technique when it is not required may introduce some bias
+[Verzino, 2025] since under sampling the majority class may result in critical observations
+being removed.
+Numerical Feature Analysis
+Next, numerical features can be explored to gain some insight into their relationship with
+play years. For example, we may be able to detect class separability using different features
+of the dataset. This can be shown on a box plot. Box plots were produced for all numerical
+features for each of the play years. Some of the notable plots are shown below.
+6
+Figure 2 - Box plots of interesting numerical feature distributions
+The box plots above show some interesting results and may provide some intuition for future
+results. The median values for both ay_mean and az_mean are higher for lower play years
+which indicates that this aggregated acceleration data might be good predictive features. The
+median values for some of the rms acceleration and gyroscopic data also seem to decrease
+with play years. Interestingly, there is minimal differentiation when it comes to the newv1-
+newv4 data which indicates these features could be poor predictors of play years which
+further supports the decision to drop them as features.
+7
+Correlation Matrix
+Another useful approach to understand the relationship between variables in the dataset is
+through a correlation matrix. A correlation matrix quantifies how strongly pairs of variables
+are related ranging from -1 (negative correlation) to +1 (positive correlation) which provides
+insight into predicting play years.
+Correlation matrices are also particularly useful in this case to detect multicollinearity which
+occurs when there are multiple features in the dataset which are highly correlated to play
+years. This redundancy can cause several problems for different machine learning models.
+For example, logistic regression is sensitive to multicollinearity because it relies on linear
+decision boundaries and coefficient estimates. This is because the model may struggle to
+determine the individual effect of each correlated feature. Dimensionality reduction
+techniques such as Principal Component Analysis (PCA) could be useful to transform the
+data set into a new set of uncorrelated variables which are ordered by how much variance
+they explain in the data.
+Before a correlation matrix is produced, we must first encode categorical ordinal variables as
+numerical values so they can be included in the correlation matrix. Nominal categorical
+features such as gender or handedness don’t make much sense in this case as they have no
+ability to be ordered making correlation nonsensical. To encode the categorical ordinal
+variables “low”, “medium” and “high” they became 0, 1 and 2 respectively. The resulting
+correlation matrix is shown in Figure 3 below.
+Figure 3 - TT Swing Correlation Matrix
+8
+After analysing the correlation matrix there were 52 pairs of unique features with correlation
+above 0.7 suggesting some strong linear relationships between features. A sample of the
+features with high correlation are shown below:
+Feature 1 Feature 2 Correlation
+a_entropy g_entropy 0.996128
+a_fft g_fft 0.964757
+gy_var gy_rms 0.940311
+ay_var ay_rms 0.937478
+a_psdx g_psdx 0.924898
+Table 3 - Sample of correlated features
+These strong correlations indicate multicollinearity, where features contain redundant
+information, potentially leading to unstable model predictions. To address this, PCA will be
+employed to transform the feature set into a smaller number of uncorrelated principal
+components, capturing the majority of the data’s variance while mitigating against
+multicollinearity. This will also provide a good point of comparison when comparing model
+performance with and without PCA.
+Preparing for Study
+Dropping Selected Features
+As was mentioned in the Dataset Cleaning section of the report the newv1 – newv4
+features will now be dropped since the aim of this study is to make predictions from the
+recorded table tennis swing data rather than some arbitrarily added data.
+Data Splitting
+Another important consideration before applying machine learning models is to split the data
+into appropriate sets for training and testing. There are several different approaches to
+achieving this. Since we are dealing with a large dataset containing over 90,000 samples, a
+train-validation-test split has been selected as the best way to split the data in this study.
+Using this approach 70% of the available data will be used for training, 15% for hyper
+parameter tuning and the remaining 15% for unbiased testing. If we didn’t have a validation
+set to tune hyperparameters then the test set would need to be used to do this which may
+risk overfitting to the test set data.
+Another common approach is to use K-Fold Cross Validation where the dataset in divided
+into K equally sized folds, training the model on K-1 folds and testing on 1-fold. This can be
+both computationally expensive and is more suited to smaller datasets, so it is not necessary
+to use in this instance.
+9
+Model Selection
+Throughout this study it would be interesting to train a variety of different types of models
+to evaluate and compare the performance of different models using both the original features
+as well as using models with PCA applied where applicable. The models this report will focus
+on are:
+1. K-Nearest neighbours (With and without PCA)
+2. Multiclass logistic regression
+3. Multilayer Perceptron Neural Networks
+This study does not to apply PCA to the MLP neural network as the MLP can learn to
+ignore unimportant or redundant features through training by setting the weights of those
+features to very low numbers. In addition, L1 regularisation will be used in multiclass logistic
+regression which will handle feature selection making PCA not required in this case as well.
+Model 1: K-Nearest Neighbours (KNN)
+Introduction
+The KNN machine learning model is one of the easiest supervised learning models to
+conceptually understand. It makes predictions by using the k closest labelled datapoints and
+selecting the most frequent label from the k data points to make a prediction for a test
+point.
+Modelling
+To begin modelling the KNN classifier for play years, the inputs are first normalised to
+ensure that some features within the dataset do not dominate others due to their varying
+levels of relative magnitude between quantities.
+PCA was then conducted for a variety of different explained variance thresholds to observe
+the effects of dimensionality reduction on the model’s performance. In this case PCA was
+applied with 80%, 90%, 95% and 99% explained variance thresholds. Thise reduced the
+number of dimensions down to 12, 18, 22 and 30 components respectively.
+Using Scikit-learns KNeighborsClassifier we could apply this classifier to the training dataset
+for k from 1 to 50 to measure the training accuracy and training error for a variety of
+different hyperparameter values. The validation set was used to determine the best value for
+the hyperparameter k. This is shown in Figure 4 and Figure 5 below.
+10
+Figure 4 - K-NN Accuracy
+Figure 5 K-NN Error
+Analysis & Results
+From the above figures with k=1 the model performs with the highest accuracy and lowest
+loss when trained on the training set. With a single nearest neighbour, the accuracy of the
+model on the validation set is 97.82%. There are some trade-offs to consider with k=1 since
+the model would logically have very complex decision boundaries and may be overly sensitive
+to the training data which risks overfitting the model. Considering that we are working with
+11
+a large dataset, there is more data to learn from, so it is possible that k=1 is a good choice
+as the model is very well defined so to speak. To explore this further we can plot how the
+model generalises with increasing model complexity to ensure k=1 is the appropriate choice
+in this model. Typically, a model usually performs worse on new unseen data then training
+data. We can observe this visually in Error! Reference source not found. below.
+Figure 6 - K-NN Model Generalisation
+From above we can see that the generalisation gap between E and E both with and
+new train
+without PCA is consistent and relatively small. If we were to obverse the generalisation gap
+drastically increasing as the model complexity increases, it is typically an indicator that the
+model is overfitting meaning it is too sensitive to the training data. Overfitting occurs when
+there is low bias and high variance in the built model. There is some indication a small
+amount of overfitting in the data, but the error is still relatively small for the unseen data,
+so the model still generalises well. This is evidenced by the obtained test accuracy of 97.43%
+accuracy and 96.56% (95% explained variance) with and without PCA.
+What may seem counterintuitive is that increasing k (the number of neighbours) decreases
+model complexity since the model becomes less sensitive to noise in the training data. With
+k=1 the model is most complex as it has very complex decision boundaries and varying local
+patterns around each data point which could have made it potentially very sensitive to noise
+if we didn’t have extensive samples to learn from.
+We can also see from Figure 4 that as the explained variance of the PCA decreases the
+accuracy also decreases. This is to be expected since there are now less dimensions to explain
+‘explain’ the data.
+12
+Figure 7 - Cumulative variance of PCA components
+The original dataset had 45 features that were used after dropping the non-informative
+variables. From Figure 7 the dataset exhibits a relatively steep cumulative variance curve
+with 95% explained variance achieved with only 22 components. This suggests a substantial
+portion of the data’s variability is concentrated in a few key principal components. This
+aligns with the findings from the correlation matrix that was analysed during exploratory
+data analysis. In a practical sense, PCA with 95% variance offers a good balance between
+dimensionality reduction and information retention. This would make it suitable for more
+efficient training of complex models should computation time be a priority.
+Accuracy may not be the best and only useful measure to evaluate this model’s performance.
+As was outline during EDA one of the concerns identified is that there was a mild imbalance
+in the dataset favouring the ‘high’ play years category. Consider the following example to
+understand why this is important:
+If in a dataset there were 99% ‘high’ labels, then the model could just guess everything as
+‘high’, and it would have an accuracy of 99% whilst never correctly predicting a low or
+medium datapoint. This is an extreme example but validates the need to look at other
+metrics to evaluate model performance especially in unbalanced datasets. To do this we can
+use a confusion matrix as shown below in Figure 8.
+13
+Figure 8 - Confusion Matrix of K-NN Classifier
+Using the above confusion matrices, we could calculate the precision and recall of the
+classifier. Precision in this case refers to how well each label is correctly guessed as positive
+out of the total number of positive predictions. Recall on the other hand refers to how many
+true positives there are out of the total number of positive labels.
+The macro average (simple average) of the precision and recall for the model was:
+Precision= 0.98 Recall = 0.98
+Precision = 0.97 Recall = 0.97
+PCA PCA
+A precision close to 1 indicates there are very few false positives and that there is a high
+confidence in predicting the class of interest. In our case the model is very precise. In
+contrast, a recall close to 1 suggests there are very few false negatives being predicted.
+Rather than tracking precision and recall separately, we can compute the F1 score which
+combines them into one value using the harmonic mean. Reporting one value simplifies
+model comparison:
+2∗𝑝𝑟𝑒𝑐𝑖𝑠𝑖𝑜𝑛∗𝑟𝑒𝑐𝑎𝑙𝑙
+𝐹 =
+! 𝑝𝑟𝑒𝑐𝑖𝑠𝑖𝑜𝑛+𝑟𝑒𝑐𝑎𝑙𝑙
+The F1 score for this model was 0.97 and 0.98 with and without using PCA. This suggests
+the model achieves an excellent balance between precision and recall
+We are justified to use the F1 score in this case because of the mild class imbalance we
+previously identified. The F1 score handles class imbalance better than accuracy can as it
+considers false positives and false negatives which is not considered by accuracy. Therefore,
+it is worthwhile including this metric for comparison purposes.
+14
+Another useful visualisation of our model’s performance is the Receiver Operating
+Characteristic curve (ROC) curve (Figure 9). The y-axis indicates the rate of correctly
+identified positive labels, and the x axis indicates the rate of incorrectly identified labels that
+were identified as positive.
+The area under an ROC curve (AUC) represents the model’s ability to correctly predict
+positive labels when exposed to positive and negative labels. The diagonal line indicates an
+AUC of 0.5 which is equivalent to randomly guessing which is a good visual baseline for
+performance. In this case the AUC for the K-NN classifier was above 0.97 both with and
+without PCA across all classes. This indicates both classifiers have excellent performance
+since an AUC of 1 would mean a classifier is perfect at correctly identifying the positive
+class.
+Figure 9 - ROC Curve for K-NN Classifier
+Note, the ROC curve has been selected here as opposed to a precision recall curve as the
+data only presents a mild class imbalance. If the imbalance was more severe a precision recall
+curve would’ve been the better choice to use. In addition, the AUC measurable from an
+ROC curve given an overall measure of separability between classes which is a good general
+indicator of performance.
+Overall Results
+Overall, the K-NN classifier with K=1 has performed strongly at predicting the play years.
+It had the following performance figures:
+Model Test Test Accuracy Test Test Error F1 Score F1 Score
+Accuracy (PCA) % Error % (PCA) % (PCA)
+%
+K-NN 97.43 96.56 2.57 3.44 0.98 0.97
+Table 4 - K-NN Results
+We will now continue to compare how well multiclass logistic regression functions to predict
+play years.
+15
+Model 2: Multiclass Logistic Regression
+Introduction
+Logistic regression is like linear regression however it is designed to work on classification
+problems. Rather than proximity based like K-NN logistic regression is probability based.
+Logistic regression tries to approximate the conditional probability of the positive class
+occurring given some inputs. This is possible by taking the traditional linear regression
+model and squeezing it into the interval [0,1] using the logistic function which gives a
+probability between 0 and 1. However, unfortunately regular logistic regression is only suited
+to binary classification and since predicting play years is a multiclass classification problem
+it cannot directly be used here. Instead, the SoftMax function can be used which is a
+generalisation of the logistic function to be used on vectors (multiple classes):
+𝑒""
+1 𝑒"#
+𝑠𝑜𝑓𝑡𝑚𝑎𝑥(𝑧) = : <
+∑# 𝑒"! ⋮
+$%!
+𝑒"!
+The above equation [Lindholm et al, 2022] takes in an M dimensional vector z and outputs
+the same sized vector which has probabilities where all components of the output vector sum
+to 1. Looking at any of the M components of the output vector gives the probability of that
+class occurring which is what we are looking for.
+Modelling
+Each z in the above equation has a set of parameters q to be learned. To learn the model
+parameters, the model is inserted into a cross-entropy (negative log-likelihood) loss function
+to create a cost function to be optimised (minimised in this case) using numerical
+approximation. This cost function is given in the equation below:
+#
+1 ,
+𝐽(𝜃) = ? @−𝜃’𝑥 +ln?𝑒) % &*$ D
+𝑛 &$ (
+(%!
++%!
+Mathematically, this model can be rather complicated, so Sklearn’s LogisticRegression model
+was used to handle the cost function minimisation using numerical techniques.
+During modelling it is also interesting to look at regularisation techniques could be applied
+to mitigate against overfitting of the training data. One such regularisation technique is L2
+regularisation which adds an additional penalty to the cost function for large parameter
+values. This tries to keep the parameter values of the trained model small to prevent
+overfitting. This is highlighted in the equation below:
+16
+#
+1 ,
+𝐽(𝜃) = ? @−𝜃’𝑥 +ln?𝑒) % &*$ D+ 𝜆‖𝜃‖-
+𝑛 &$ ( -
+(%!
++%!
+l is known as the regularisation strength and is a hyperparameter that controls how much
+regularisation occurs. For reference, Scikit learn uses the parameter C which is equivalent to
+1/l. So small values of C correspond to stronger regularisation.
+L1 regularisation was also used to try and improve model performance by favouring sparse
+solutions by setting some of the parameters to zero whereas L2 regularisation only pushes
+certain parameters towards zero. Mathematically, this follows a similar form to L2
+regularisation except for the penalty term:
+#
+1 ,
+𝐽(𝜃)= ? @−𝜃’𝑥 +ln?𝑒) % &*$ D+ 𝜆‖𝜃‖
+𝑛 &$ ( !
+(%!
++%!
+It is worth noting here that using the dimensionality reduced dataset from PCA with the
+logistic regression model doesn’t really make sense as the L1 regularisation technique
+performs feature selection by zeroing out redundant features. This means that PCA with L1
+regularisation is superfluous hence it is not modelled in this case.
+When modelling the logistic regression model with L2, the regularisation parameter l had to
+be selected. To do this, the validation set was used to determine the value of l that gave the
+greatest accuracy. This is shown in Figure 10 below.
+Figure 10 - Selection of regularisation parameter for L2 Regularisation
+Interestingly, selecting a small regularisation strength l of 10-4 gives the best accuracy. This
+means that the effects of L2 regularisation are minimal so we would expect the model to
+perform similarly to the model without regularisation applied.
+For L1 regularisation the parameter l also needed to be selected. This is shown below:
+17
+Figure 11 - Selection of regularisation parameter for L1 Regularisation
+In this case a regularisation strength of 1 gives the best accuracy and will have a much
+larger effect on the model in comparison to the regularisation strength found in the L2
+model.
+Results
+After modelling, the following results were obtained for the logistic regression model and
+with both L1 and L2 regularisation applied to both the validation sets (for parameter tuning)
+and to the test set for evaluation:
+Model Validation Validation Validation Validation Test Test Test Test F-
+Accuracy Precision Recall F-1 Score Accuracy Precision Recall 1 Score
+Standard 0.6490 0.64 0.56 0.58 0.6451 0.63 0.56 0.58
+With L1 0.6488 0.64 0.56 0.58 0.6460 0.64 0.56 0.58
+With L2 0.6494 0.64 0.56 0.58 0.6453 0.63 0.56 0.58
+Table 5 - Multiclass Logistic Regression Results
+From Table 5, all the multiclass logistic regression models performed relatively poorly in
+comparison to the previous K-NN model. This is likely the case because logistic regression
+assumes a linear decision boundary, so it performs well when classes a linearly separable.
+Based on the results it is very likely the play years class is not linearly separable which
+would explain why the model is not performant. K-NN however is a non-parametric model
+and has very complex decision boundaries (especially with k = 1) so it captures nonlinearity
+much better which could explain its performance.
+Aside from the numerical insights we can also complete some further analysis on the model
+to evaluate how well the regularisation was working.
+18
+Analysis
+Figure 12 below displays ROC curves for each of the play years (low, medium and high). As
+we can see, the standard classifier and the classifiers using L1 and L2 regularisation perform
+identically from an AUC perspective. Interestingly, the model performs better at correctly
+predicting the high play years label suggesting that the model might be okay if correctly
+predicting positive for this label was what we cared about. Conversely, the low and medium
+class labels have an AUC between 0.72 and 0.79 indicating decent performance but nothing
+particularly reliable. Again, this is most likely due to the linear decision boundaries of the
+logistic regression model which makes it less useful at identifying non-linear patterns in the
+data.
+Figure 12 - ROC Curves of Logistic Regression
+The confusion matrices below also tell the same story regarding the rather large prediction of
+false positives which is especially evident for the medium class across all three models
+(Standard, L1, L2).
+Figure 13 - Logistic Regression Confusion Matrix
+We can also analyse how the effects of the regularisation weights features differently
+depending on the model (Figure 14). The standard classifier and the classifier with L2
+regularisation had similar feature importance since the regularisation hyper parameter was
+small as discussed so it had minimal impact. However, curiously for L1 regularisation there
+were minimal features that were weighted down to zero on average which is counter intuitive
+19
+since L1 regularisation promotes sparse coefficients. This is likely explained by the fact that
+L1 is applied on a per class basis meaning that a feature may be 0 for some classes but not
+others. Since the plots show the average value of the coefficients, this would explain why the
+L1 coefficients are not sparse in the plot.
+Figure 14 - Average Feature Importance (Coefficient Magnitudes)
+We now turn our attention to arguably one of the most interesting models to compare how it
+performs. This is the MLP neural network.
+Model 3: MLP Neural Network
+Introduction
+The MLP neural network is the most sophisticated neural network we will study in this
+report. Before we begin modelling it is important to understand how the neural network is
+trained at a high level and some of the hyperparameter configuration options available for
+modelling.
+To train the model we can follow the following steps:
+1. Forward pass, pass input data through the layers on some randomly initialised
+weights.
+2. Calculate the loss function, which in this case is the cross-entropy loss function
+between the predicted and actual labels.
+3. Backpropagation, which adjusts the weights using an optimiser that utilises gradient
+descent algorithms to minimise the loss function.
+4. The model iterates over the training data multiple times to process it in small
+batches (epochs)
+20
+Being a complex model there are several hyper parameters which can be tuned to optimise
+model performance. These are:
+1. Number of hidden layers and neurons. This will affect accuracy at the cost of training
+time and potentially risking over fitting.
+2. Learning rate. This is the step size / how rapid the weights are updated during
+training. A learning rate that is too small will mean the model will take a long time
+to converge to the minimum loss whereas a learning rate which is too high may
+overshoot the local minima and not converge.
+3. Dropout rate, randomly disable some neurons to prevent overfitting.
+4. Batch size – the size of data ‘packets’ being passed through the model which effects
+training speed.
+Modelling
+Neural networks perform better with standardised features, as per the previous two models,
+features were all first standardised. Building the MLP neural network was achieved using
+PyTorch so the standardised data was then converted into PyTorch tensors.
+The MLP neural network could then be trained with the input layer matching the number of
+features. The SoftMax function (same as what was used in the logistic regression modelling)
+will be used as the activation function in the output layer as it converts the output from
+proceeding layers into a probability distribution over the output classes (play years).
+The ReLU activation function is used in the hidden layers because it is common choice of
+activation function in the hidden layers. In this case 2 hidden layers are used as this is a
+very common number of layers for small-medium sized data sets. Selecting the number of
+neurons in each hidden layer can be a trickier task that requires balance. Having more
+neurons in each hidden layer captures more features but increases computational costs and
+could promote overfitting. As a starting point, one article [Krishnan, 2022] suggests that the
+number of hidden neurons should be about 2/3 the size of the input layer plus the size of the
+output layer. In this case, that is approximately 32 neurons for the first layer which is a
+good first approach. We can evaluate the following hidden layer combinations for the first
+and second layers: [32, 16], [64,32], [128,64].
+To mitigate against overfitting a dropout rate is introduced. Based on available literature a
+sensible dropout rate is 0.2 or 0.2. [Kriuk et al, 2025].
+0.001 and 0.01 were suggested as sensible learning rates to test from an article about
+selecting learning rates [Surmenok, 2021].
+To avoid long training times the above combination of different hyper parameters, learning
+rates and dropout rates were tested (Figure 15). Each configuration was evaluated based on
+the highest accuracy when testing on the validation set.
+21
+Figure 15 - Hyperparameter Selection for MLP NN
+Based on the above combinations a dropout rate of 0.2, hidden layers containing 128 and 64
+neurons and a learning rate of 0.001 a maximum accuracy of 0.9823 was achieved on the
+validation set. These will be the parameter we use moving forwards.
+Results
+After training the model, we can see from the accuracy, training and validation loss plots
+(Figure 16) that the model has performed very strongly during training as the number of
+batches increased. This is because the neural network was learning better weights over time.
+Figure 16 - Training and Validation Accuracy
+22
+Finally, when running the model on the test set it had the following performance metrics:
+Model Validation Validation Validation Validation Test Test Test Test
+Accuracy Precision Recall F-1 Score Accuracy Precision Recall F-1
+Score
+MLP 0.9823 0.98 0.98 0.98 0.9847 0.98 0.98 0.98
+NN
+Table 6 - MLP Neural Network Results
+The model achieved 98.47% accuracy on the test dataset and an F-1 score of 0.98,
+demonstrating excellent performance in learning the underlying patterns. This high
+performance is possible because MLPs are universal function approximators that can learn
+complex non-linear relationships when given sufficient capacity and training iterations. This
+overcomes the disadvantages of the linear decision boundaries in the logistic regression
+model.
+Analysis
+As we can see from the ROC curves below the area under the ROC curve was approximately
+1 (practically it cannot be exactly 1 as we can see in the confusion matrix). This indicated
+that this classifier has excelled at identifying the positive class with minimal false positives.
+Figure 17 - ROC Curves for MLP Classifier
+As we can see from the confusion matrix below, the model does not over predict any class,
+there are minimal false positives and false negatives. One particular reason why the model
+may perform so strongly is that there are 128 neurons and 64 neurons in each of the hidden
+layers which was found to give the greatest performance. The large number of neurons
+means that we can capture extensive amounts of information / patterns in each layer
+meaning that very complex relationships can be learned.
+23
+Figure 18 - Confusion Matrix for MLP Classifier
+Conclusion
+In conclusion, the objectives of the assignment have been met. We have successfully been
+able develop models that can very accurately and precisely predict how long a table tennis
+player has been playing tennis for based on their recorded swing data. The best accuracy
+achieved was 98.47% which is remarkable and somewhat unexpected before beginning this
+investigation.
+The study demonstrated that model complexity does not always guarantee superior
+performance. While the MLP neural network represents the most sophisticated approach and
+was the most performant, it was unexpected that such a simple model like K-NN would
+provide similar performance and even outperform the multi-class logistic regression model.
+The lesson here is that the effectiveness of each model is highly dependent on factors such as
+data size, feature dimensionality, noise, and the underlying data distribution. This reinforces
+the importance of evaluation across multiple machine learning techniques rather than
+assuming that more advanced models will automatically yield better results. The choice of
+machine learning algorithm should ultimately be guided by the specific nature of the
+problem and dataset rather than perceived algorithmic sophistication.
+24
+References
+Belcic, I. and Stryker, C. (2025) What is learning rate in machine learning?, IBM. Available
+at: https://www.ibm.com/think/topics/learning-
+rate#:~:text=Learning%20rate%20is%20a%20hyperparameter,learn%20during%20the%
+20training%20process (Accessed: 18 May 2025).
+Datasets: Imbalanced datasets | machine learning | google for developers (no date)
+Google. Available at: https://developers.google.com/machine-learning/crash-
+course/overfitting/imbalanced-datasets (Accessed: 10 May 2025).
+Krishnan, S. (2022) How do determine the number of layers and neurons in the hidden
+layer?, Medium. Available at: https://medium.com/geekculture/introduction-to-neural-
+network-2f8b8221fbd3 (Accessed: 18 May 2025).
+Kriuk, B., Kumari, S. and Wimpey, E. (no date) What are the best practices for avoiding
+dropout in deep learning?, How to Avoid Dropout in Deep Learning: Best Practices.
+Available at: https://www.linkedin.com/advice/3/what-best-practices-avoiding-
+dropout-deep-learning-
+86fwe#:~:text=Typically%2C%20dropout%20rates%20ranging%20from,lower%20dropo
+ut%20rate%20can%20suffice (Accessed: 18 May 2025).
+Lindholm et al. (2022) Machine learning: A first course for engineers and scientists.
+Cambridge University Press.
+Surmenok, P. (2021) Estimating an optimal learning rate for a deep neural network,
+Medium. Available at: https://medium.com/data-science/estimating-optimal-learning-
+rate-for-a-deep-neural-network-ce32f2556ce0 (Accessed: 18 May 2025).
+Tang, T. (2023) Class imbalance strategies - A visual guide with code, Medium. Available at:
+https://medium.com/data-science/class-imbalance-strategies-a-visual-guide-with-code-
+8bc8fae71e1a (Accessed: 15 May 2025).
+Verzino, G. (2025) Why balancing classes is over-hyped, Towards Data Science. Available at:
+https://towardsdatascience.com/why-balancing-classes-is-over-hyped-e382a8a410f7/
+(Accessed: 12 May 2025).
+25

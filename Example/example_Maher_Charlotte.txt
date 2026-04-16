@@ -1,0 +1,359 @@
+COMP4702 Machine Learning Assignment
+Semester One, 2025
+Comparative Analysis of k-NN and Random Forest for
+Binary Gender Classification from Table Tennis Swing
+Data
+By Charlotte Maher
+Table of Contents
+1 Introduction .............................................................................................................3
+2 Data Cleaning and Preprocessing .............................................................................3
+3 k-Nearest Neighbours Classifier ...............................................................................4
+3.1 Feature Scaling ........................................................................................................................... 4
+3.2 Principal Component Analysis .................................................................................................... 4
+3.3 Selection of k hyperparameter .................................................................................................... 6
+3.4 Final Model Evaluation ................................................................................................................ 7
+4 Random Forest Classifier .........................................................................................8
+4.1 Hyperparameter Tuning .............................................................................................................. 8
+4.2 Final Model Evaluation .............................................................................................................. 10
+4.3 Feature Ranking ..................................................................................................................... 11
+5 Conclusion............................................................................................................. 12
+6 References ............................................................................................................. 13
+Appendix A: Confusion Matrix Metrics ......................................................................... 14
+Appendix B: Random Forest Feature Rankings ............................................................. 14
+2
+1 Introduction
+The TTSWING dataset contains over 97,000 swing samples collected from table tennis
+players. Each entry includes features derived from sensors embedded in racket handles,
+alongside anonymised player metadata and experimental setup details. In the original
+paper, it was shown that gender can be predicted from these features with high accuracy.
+This investigation focuses specifically on the binary classification of player gender using
+only movement-derived sensor features. The study compares the performance of
+different machine learning models, exploring the impact of dimensionality reduction and
+hyperparameter tuning to optimise predictive performance. Feature importance analysis
+is used to interpret which swing characteristics most strongly influence the model’s
+predictions.
+The investigation began with the development of a k-Nearest Neighbours (k-NN)
+classifier, a non-parametric, distance-based model. The k-NN model served as a
+baseline to explore how well gender differences could be detected from swing
+movements without imposing strong assumptions about the data’s distribution.
+Hyperparameter tuning of k was conducted to optimise performance, which dictated the
+number of neighbours considered when classifying new samples. A separate k-NN model
+configuration with dimensionality reduction via Principal Component Analysis (PCA) was
+evaluated to assess the impact of compressing the input feature space.
+Random Forest classifier was selected as a second method to benchmark against the k-
+Nearest Neighbours classifiers. As a bagging ensemble method, it leverages the output
+of multiple decision trees, then aggregates their predictions to achieve stronger overall
+performance. Random Forest classifiers provide additional insight into feature
+importance rankings, allowing interpretation of which input features contributed most
+strongly to the model’s predictive performance (GeeksForGeeks, 2024). Hyperparameter
+tuning was conducted to optimise the performance of the model, focusing on the key
+parameters max_depth, n_estimators and max_features. Explanations of these
+hyperparameters are included in section 4.
+2 Data Cleaning and Preprocessing
+Initially, several columns were removed to focus the analysis solely on swing-derived
+movement patterns. The omitted features relating to experimental set-up and player
+metadata are listed below:
+• data • age
+• fileindex • height
+• count • weight
+• testmode • playYears
+• teststage • handedness
+• id • holdRacketHanded
+3
+The target variable, gender, was encoded in the dataset as a binary value, where 0
+represents female and 1 represents male. Preliminary analysis revealed a mild class
+imbalance, with 39.60% female and 60.40% male samples. Stratification was applied
+during the initial 80/20 split to ensure consistent class proportions in the training and
+test. For hyperparameter tuning, 5-fold cross-validation was performed on the training
+set only. After selecting the optimal hyperparameters, the final models were retrained on
+the full training data and evaluated on the unseen hold-out test set.
+3 k-Nearest Neighbours Classifier
+3.1 Feature Scaling
+Before training k-NN models, all input features were scaled using Z-score
+standardisation. This transformed each feature so that is has zero mean and unit
+standard deviation. Values were rescaled based on their deviation from the mean in units
+of standard deviation. This is important for the TTSWING dataset since the input features
+vary widely in scale. Since k-NN relies on distance calculations between samples to
+determine the closest neighbours, features with larger scales will dominate the distance
+computation. Feature scaling was implemented via StandardScaler in the scikit-learn
+preprocessing package. The mean and standard deviation were computed from the
+training set, then applied to transform both training and test sets consistently.
+3.2 Principal Component Analysis
+Principal Component Analysis (PCA) projects the data into a lower-dimensional space by
+identifying the principal components that capture the most variance. This is achieved by
+first computing the eigenvectors and eigenvalues of the covariance matrix of the
+standardised features. Eigenvectors define the directions of the new axes (principal
+components), and the eigenvalues indicate the magnitude of the variance captured
+along each axis (Adewumi, 2019).
+For the TTSWING input feature, the number of components was selected to retain 95% of
+the variance in the training set. The goal was to preserve most of the structure of the
+dataset, while mitigating the curse of dimensionality that can arise in distance-based
+models like k-NN. As the number of features increases, the concept of “closeness”
+amongst neighbours becomes less meaningful and performance can degrade.
+To visualise the distribution of captured variance, a scree plot was generated using the
+PCA implementation from the scikit-learn library (Figure 1). The analysis showed that 19
+principal components were required to capture 95% of the total variance, effectively
+reducing the input space from 38 original features to 19 components. While the first four
+components accounted for ~60% of the total variance, the scree plot showed no sharp
+flattening point before the 95% threshold. The remaining ~35% of variance was
+distributed quite evenly across the next 15 components.
+4
+Figure 1: Scree plot of cumulative explained variance.
+A 2D scatter plot of the first two principal components was generated to explore how the
+largest sources of variance in the data related to the gender classes (Figure 2). The plot
+revealed substantial overlap between male and female samples, with no distinct clusters
+or boundaries in the PC1-PC2 plane. While the first two components captured
+approximately 45% of the total variance, they did not reveal clear patterns separating the
+gender classes. This was somewhat expected given that PCA is an unsupervised
+dimensionality reduction technique that finds directions of maximal variance without
+optimising for class separation. An interesting extension to this investigation could
+involve applying Linear Discriminant Analysis (LDA) instead of PCA since it finds feature
+combinations that maximise class separability (CelerData, 2024).
+Figure 2: 2D scatter plot of PC1 vs PC2, coloured by gender.
+5
+3.3 Selection of k hyperparameter
+The key hyperparameter of the k-NN classifier is k, the number of neighbours considered
+when predicting the class of a new sample. Low values of k make the model highly
+sensitive to local label variations, increasing the risk of overfitting. On the other hand,
+increasingly high values of k can overly smooth the decision boundary, leading to
+underfitting (Lindholm et al., 2022, p. 22).
+To determine the optimal value for k, a 5-fold cross-validation procedure was applied
+within the training set, systematically evaluating values from 1 to 15. For each k, the
+training data was split into five folds. Four were used for training and one for validation,
+rotating across all folds. Average validation performance was measured using the F
+1
+score, which was prioritised over accuracy due to the dataset’s mild class imbalance.
+The F score balances precision and recall, providing a more reliable assessment of the
+1
+model’s ability to correctly classify both classes (Lindholm et al., 2022, p. 87).
+The k hyperparameter was tuned separately for the baseline and PCA-reduced k-NN
+models, with average F scores for each value presented in Figure 3. The baseline model
+1
+marginally outperformed the PCA-reduced pipeline across all tested k values, but both
+followed nearly identical trends. Notably, both achieved relatively high scores at k = 1 but
+dropped sharply at k = 2. This is expected behaviour because at k = 1, the classifier
+memorises the training data by relying on the single nearest neighbour. At k = 2, the
+performance drops sharply due to frequent tied votes, which introduces instability into
+classification decisions.
+Figure 3: Average F score across k values for baseline and PCA-reduced k-NN models.
+1
+Beyond k = 3, performance stabilised between k = 5 and k = 11 before plateauing. Odd k
+values consistently outperformed even ones due to the avoidance of ties in majority
+voting. The baseline model peaked at an average F score of 0.872 at k = 7, while the PCA-
+1
+reduced model peaked at k = 11 with 0.851. Given the small performance gap, k = 7 was
+6
+selected for both models. Choosing a moderately sized, odd k reduces the risk of
+overfitting and ensures consistency across both k-NN model configurations.
+3.4 Final Model Evaluation
+The final baseline and PCA-reduced models (k = 7) were evaluated on the test set. Table
+1 summarises the overall performance with three key metrics: F score, recall (true
+1
+positive rate) and specificity (true negative rate). See Appendix A for metric formulas.
+Table 1: Key performance metrics for base k-NN and PCA-reduced k-NN models.
+Model F1 Score Recall (TP) Specificity (TN)
+Baseline 0.8776 0.8938 0.7816
+PCA-Reduced 0.8556 0.8736 0.7431
+Figure 4: Confusion matrix for base k-NN Figure 5: Confusion matrix for PCA-reduced k-NN
+The positive class (male) and negative class (female) were evaluated separately to
+understand how well the models differentiated between the two groups. Both models
+achieved higher recall than specificity, which indicated stronger performance in
+identifying male samples compared to female samples. This was reflected in the
+confusion matrices in Figures 4 and 5, which showed greater misclassification of female
+samples.
+The F scores, which balanced precision and recall for the male class, were relatively high
+1
+for both models. The baseline model achieved a score of 0.8776 compared to 0.8556 for
+the PCA-reduced model. While most of the variance was preserved, the marginally worse
+performance of the PCA-reduced model suggests that subtle signals supporting gender
+classification may have been lost in dimensionality reduction.
+There are several factors that may have contributed to the models’ weaker performance
+on the female class. Firstly, the dataset’s minor class imbalance could have led models
+to favour the male majority class. Additionally, it is possible that males may have had
+more distinctive swing patterns than female players in the TTSWING data, making male
+samples easier to classify. This theory is supported by the fact that the difference
+between recall and specificity was more pronounced in the PCA-reduced model.
+7
+4 Random Forest Classifier
+The Random Forest models were trained using the original feature space without
+standardisation because they are not sensitive to the magnitude of the variables. As a
+tree-based algorithm, the data is split using threshold comparisons, not distances.
+4.1 Hyperparameter Tuning
+Random Forest has several hyperparameters that can be tuned to optimise performance,
+which are summarised below:
+• n_estimators: Number of trees in the forest
+• max_features: Limit number of features considered when splitting a node
+• max_depth: Maximum depth of each tree
+• max_leaf_nodes: Limit number of leaf nodes in tree
+• max_sample: Proportion of dataset given to each individual tree
+• min_sample_split: Minimum number of samples required to split an internal node
+RandomizedSearchCV by scikit-learn was used to facilitate efficient hyperparameter
+tuning, allowing a wide range of parameter combinations to be explored while staying
+within reasonable runtime constraints. Rather than exhaustively searching through all
+possible combinations (like GridSearchCV), this method compares the performance of
+randomly selected combinations of hyperparameters to obtain the best parameters for
+the model (GeeksForGeeks, 2025).
+To keep the search space manageable, tuning focused on the following subset of key
+hyperparameters: n_estimators, max_features and max_depth. Moreover, before running
+RandomizedSearchCV, analysis of model performance (average F scores from 5-fold
+1
+cross-validation) for varying maximum depths and number of estimators was conducted
+to inform the selection of meaningful tuning changes. The hyperparameters were tested
+in isolation, using default values for the others.
+4.1.1 Model Performance with Varying Max Depth
+The Random Forest classifiers trained in Figure 6 show a rapid increase in F scores as
+1
+trees transitioned from shallow to moderate depths. The low F scores at shallow depths
+1
+suggest that the models were underfitting the data, as they could only make a limited
+number of splits. The performance was highest at a maximum depth of 32, reaching just
+below 0.9, then plateauing. No additional performance gains were observed after this
+point, which indicates that the models could capture the complexity in the data needed
+for effective class predictions. These results were used to constrain the range of
+max_depth values tested in RandomizedSearchCV. It was decided that the values [10,
+20, 30] would be tested with other hyperparameters because values exceeding 32 would
+increase computational load without adding meaningful improvement.
+8
+Figure 6: Average F score for different maximum tree depths
+1
+4.1.2 Model Performance with Varying Number of Estimators
+Overall, the Random Forest classifiers trained in Figure 7 showed gradual improvement
+in the average F scores as the number of estimators was increased. The changes were
+1
+less pronounced than those observed for different maximum depth values because the
+number of estimators serves primarily to reduce variance in the predictions. On the other
+hand, tree depth directly influences the classifier’s ability to fit complex patterns in the
+data. After exceeding 300 trees, additional trees did not improve the performance of the
+model. Based on these results, the range of values for n_estimators tested in
+RandomizedSearchCV was constrained to [100, 200, 300].
+Figure 7: Average F score for different numbers of trees in forest
+1
+9
+4.1.3 Outcomes of RandomizedSearchCV
+RandomizedSearchCV was run using 20 iterations across the defined hyperparameter
+space. The best combination identified was:
+• n_estimators: 200
+• max_depth: 30
+• max_features: sqrt
+The highest average F score across validation folds was 0.9206.
+1
+4.2 Final Model Evaluation
+The final Random Forest using the optimised hyperparameters was evaluated on the
+hold-out test set. Table 2 summarises the overall performance using the same key
+metrics calculated for k-NN: F score, recall (true positive rate) and specificity (true
+1
+negative rate). For comparison purposes, the results from the baseline k-NN model were
+also included.
+Table 2: Key performance metrics for optimised Random Forest and baseline k-NN models.
+Model F1 Score Recall (TP) Specificity (TN)
+Random Forest 0.9219 0.9517 0.8279
+Baseline k-NN 0.8776 0.8938 0.7816
+The Random Forest outperformed k-NN across all key metrics. The greatest improvement
+can be observed in the recall for Random Forest (0.9517) compared to k-NN (0.8939),
+which indicates that the former method was significantly better at correctly identifying
+male samples. The F score was 0.9219, and the specificity was 0.8279. Figure 8 shows
+1
+the confusion matrix for Random Forest, which like the k-NN models, reveals that most
+misclassifications occurred among female samples.
+Figure 8: Confusion matrix for Random Forest classifier.
+10
+While the Random Forest showed stronger predictive performance overall, the relative
+gap between recall and specificity remained similar across all models (around a 12-13%
+difference). This suggests that although Random Forest classified both classes more
+accurately, its relative adeptness at identifying males over females was similar to k-NN.
+This supports the theory that underlying patterns in the data make it easier to distinguish
+male swings than female swings.
+The performance improvements achieved by the Random Forest can be attributed to its
+nature as an ensemble method. By combining the predictions of multiple decision trees,
+the model reduces overfitting and improves its ability to generalise well on unseen data.
+High variability in training sets is created through bootstrapped samples of the original
+dataset, and the trees are further decorrelated by the random feature selection process.
+This enables the model to capture complex patterns and feature interactions in the data,
+supporting accurate binary class classification.
+4.3 Feature Ranking
+An interesting advantage of Random Forest is that it can determine the relative
+importance of different features in the dataset. That is, how much each feature
+contributes to the model’s predictive power. Feature importance is typically determined
+using the Gini importance metric, which measures the total reduction of Gini impurity
+whenever a feature is used for splitting. Features with higher Gini importance are more
+influential across the ensemble of trees (Ghattikar, 2023).
+Feature ranking adds interpretability by revealing which swing-derived inputs most
+strongly influenced gender predictions in the TTSWING dataset. The following code
+snippet (Figure 9) shows how feature importance was extracted and ranked. The top 10
+most highly ranked features in the input space are tabulated in Appendix B.
+Figure 9: Code snippet details how to extract and rank feature importance (GeeksForGeeks, 2024).
+While k-NN predictions are based solely on the distance between data points, Random
+Forest automatically priorities the most informative input features during training
+(Donges, 2024). This meant that the optimised Random Forest focused on swing
+characteristics most strongly associated with gender differences. Top-ranked features
+such as ay_mean and gx_mean were identified as having the highest relative importance
+among all features. This suggests that they provided the model with the most useful
+signals for classification.
+11
+5 Conclusion
+In conclusion, when comparing the Random Forest and k-Nearest Neighbours models,
+this investigation revealed two fundamentally different approaches to the same
+classification problem. The k-NN model relies on distance calculations to assign class
+labels based on the majority vote of the nearest neighbours without learning or weighting
+feature importance. In contrast, Random Forest builds an ensemble of decision trees
+trained on bootstrapped samples and random feature subsets, then aggregates the
+predictions to reduce variance and improve generalisation.
+The k-NN provided a useful benchmark, although dimensionality reduction via PCA did
+not improve performance. This is likely due to the loss of subtle but important class-
+discriminative features. The Random Forest significantly outperformed both k-NN
+models across all key performance metrics, benefitting from its ability to prioritise
+informative features and capture complex patterns while mitigating overfitting. Males
+were consistently classified more accurately than female samples across all the models,
+with similar relative gaps between recall and specificity. This suggests that underlying
+patterns in the dataset inherently favoured the male class.
+While Random Forest provided stronger performance, it came with increased
+computational cost during hyperparameter tuning with RandomizedSearchCV. However,
+the model gained an edge in interpretability compared to the k-NN models, with feature
+importance analysis revealing which swing characteristics most strongly drove gender
+predictions.
+Overall, this investigation underscores the advantages of ensemble methods for complex
+classification tasks and provided useful insights into the data’s underlying patterns.
+12
+6 References
+Adewuni, K. (2019). Understanding the Role of Eigenvectors and Eigenvalues in PCA
+Dimensionality Reduction. Medium.
+https://medium.com/@dareyadewumi650/understanding-the-role-of-eigenvectors-
+and-eigenvalues-in-pca-dimensionality-reduction-10186dad0c5c
+CelerData. (2024). Principal Component Analysis (PCA).
+https://celerdata.com/glossary/principal-component-analysis-
+pca#:~:text=PCA%20vs.,-
+Linear%20Discriminant%20Analysis&text=LDA%2C%20on%20the%20other%20hand,t
+he%20separation%20between%20different%20classes.
+Donges, D. (2024). Random Forest: A Complete Guide for Machine Learning. Built in.
+https://builtin.com/data-science/random-forest-algorithm
+GeeksForGeeks. (2024). Feature Selection Using Random Forest.
+https://www.geeksforgeeks.org/feature-selection-using-random-forest/
+GeeksForGeeks. (2025). Random Forest Hyperparameter Tuning in Python.
+https://www.geeksforgeeks.org/random-forest-hyperparameter-tuning-in-python/
+Ghattikar, P. (2023). Using Random Forest for Feature Importance and Feature
+Selection. https://medium.com/@prasannarghattikar/using-random-forest-for-feature-
+importance-118462c40189
+Lindholm, A., Wahlström, N., Lindsen F., & Schön, T. B. (2022). Machine learning: A first
+course for engineers and scientists. Cambridge University Press.
+13
+Appendix A: Confusion Matrix Metrics
+Table A.1 lists the formulas and common terms for key performance metrics used in the
+report. This table is extracted from Lindholm et al. (2022) to provide clear reference for
+interpreting evaluation results.
+Table A.1: Common terms related to quantities in the confusion matrix.
+Appendix B: Random Forest Feature Rankings
+Table B.1 lists the top 10 input features ranked by Gini importance in the optimised
+Random Forest model.
+Rank Feature Importance
+1 ay_mean 0.0509
+2 gx_mean 0.0459
+3 ax_mean 0.0430
+4 az_mean 0.0406
+5 gy_mean 0.0402
+6 gx_rms 0.0369
+7 gx_var 0.0354
+8 az_rms 0.0349
+9 a_min 0.0347
+10 gy_var 0.0319
+Table B.1: Top 10 most importance features in Random Forest
+14
