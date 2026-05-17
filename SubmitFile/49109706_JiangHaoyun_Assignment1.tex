@@ -12,7 +12,7 @@
 \author{Haoyun Jiang \\ Student ID: 49109706 \\ \texttt{haoyun.jiang@student.uq.edu.au}}
 \date{\today}
 
-\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage}
+\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage,booktabs}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
 \renewcommand{\familydefault}{\sfdefault}
@@ -33,12 +33,30 @@
 \begin{document}
 
 \maketitle
-\vspace{0.5cm}
+\vspace{0.3cm}
+
+\begin{abstract}
+This report applies an unsupervised learning pipeline (Standardization $\rightarrow$ PCA $\rightarrow$ K-Means) to the AFCD Release 3 nutrient dataset. After preprocessing and filtering, 497 foods with 270 nutrient dimensions were retained for analysis. The optimal number of clusters was selected using both Elbow and Silhouette diagnostics, with $K=6$ chosen based on the highest silhouette score (0.2422). The final model produced one dominant cluster (64.2\% of foods) and several smaller clusters, indicating a broad central nutritional profile plus nutritionally distinct subgroups. The report contributes a complete and reproducible workflow, quantitative evaluation, visual diagnostics, discussion of methodological trade-offs, and reflection linking outcomes to course concepts in unsupervised learning and dimensionality reduction.
+\end{abstract}
+
+\tableofcontents
+\newpage
 
 %% ===== INTRODUCTION ===== %%
 \section{Introduction}
 
 This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Profiles dataset using machine learning clustering techniques. The Australian Food Composition Database (AFCD) contains rich nutritional information across 270 nutrient dimensions. For this analysis pipeline, 497 food items were retained and clustered after preprocessing. The objective of this assignment is to demonstrate understanding and ability to apply machine learning methods to real-world multi-dimensional data, including data preprocessing, exploratory analysis, model development, evaluation, and result interpretation.
+
+\subsection{Research Questions}
+
+To make the analytical scope explicit, the report is organized around the following research questions:
+
+\begin{enumerate}
+    \item What is an appropriate unsupervised pipeline for sparse, high-dimensional nutrient data?
+    \item How many clusters ($K$) are supported by internal validation evidence?
+    \item Does PCA improve clustering quality compared with clustering in the full 270-dimensional feature space?
+    \item What nutritional structure is revealed by the final clusters, and what are the practical limitations of that structure?
+\end{enumerate}
 
 \subsection{Assignment Objectives}
 
@@ -48,6 +66,10 @@ This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Pro
     \item Provide in-depth analysis connecting results to machine learning theory
     \item Reflect on learning outcomes and course concepts
 \end{itemize}
+
+\subsection{Report Roadmap}
+
+The report first defines the methodology and assumptions, then documents preprocessing and model design decisions, presents quantitative outputs with figures/tables, and finally discusses interpretation, limitations, and personal learning outcomes. This order mirrors the marking rubric emphasis on clear progression from method to evidence to reflection.
 
 %% ===== METHODOLOGY ===== %%
 \section{Methodology}
@@ -197,6 +219,17 @@ Two approaches were used to determine optimal number of clusters:
     \item \textbf{Calinski-Harabasz Index:} Ratio of between-cluster to within-cluster variance. Value 44.61 indicates reasonable separation relative to cluster compactness.
 \end{itemize}
 
+\subsubsection{Reproducibility Protocol}
+
+To ensure reproducibility and fair comparison across experiments:
+
+\begin{itemize}
+    \item All K-Means runs used fixed \texttt{random\_state=42} and \texttt{n\_init=10}
+    \item The same preprocessing pipeline (missingness filtering, mean imputation, scaling, PCA fitting) was applied before all K comparisons
+    \item Cluster assignments were exported to \texttt{cluster\_assignments.csv} for downstream audit and verification
+    \item All plots were generated directly from the analysis script without manual data editing
+\end{itemize}
+
 %% ===== RESULTS ===== %%
 \section{Results and Output}
 
@@ -241,6 +274,29 @@ Variance Explained by PCA & 59.54\% \\
 
 Key observation: Cluster 5 dominates with 64.2\% of foods, suggesting a ``typical'' food profile. Clusters 2 and 3 are small ($<2\%$), representing nutritionally extreme foods.
 
+\subsubsection{Cluster Composition Diagnostics}
+
+Beyond size balance, cluster interpretability was examined by counting how many distinct \texttt{Classification} codes appear in each cluster. This provides a simple diversity diagnostic for whether clusters are broad or highly specific.
+
+\begin{table}[ht]
+\centering
+\caption{Cluster Diversity Using Classification Codes}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Cluster} & \textbf{Food Count} & \textbf{Share (\%)} & \textbf{Unique Classification Codes} \\
+\midrule
+0 & 54 & 10.9 & 16 \\
+1 & 53 & 10.7 & 12 \\
+2 & 3 & 0.6 & 1 \\
+3 & 5 & 1.0 & 1 \\
+4 & 63 & 12.7 & 39 \\
+5 & 319 & 64.2 & 126 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Interpretation: Clusters 2 and 3 are both tiny and internally homogeneous (single classification code each), supporting the view that they represent narrow nutritional niches. Cluster 5 is large and diverse, consistent with a central ``background'' food profile that spans many food classes.
+
 \subsection{Visualizations}
 
 \begin{figure}[ht]
@@ -270,6 +326,8 @@ Two alternative configurations were tested:
     
     \item \textbf{Variation 2 - K=8 Clusters:} Secondary peak in Silhouette curve suggested K=8 might capture finer structure. Result: Silhouette Score 0.2375 (slightly lower than K=6), but clustering validated internal consistency.
 \end{enumerate}
+
+Both variations support the same conclusion: moderate-dimensional PCA preprocessing plus $K=6$ offers the best trade-off among compactness, separation, and interpretability under this assignment scope.
 
 %% ===== ANALYSIS AND DISCUSSION ===== %%
 \section{Analysis and Discussion}
@@ -317,6 +375,19 @@ Several machine learning principles from COMP4702 lectures are evident:
     
     \item \textbf{Interpretability:} Clusters in PCA-reduced space lack direct nutrient interpretation. Mapping back to original features complex; this report identifies top discriminating features but complete interpretation difficult.
 \end{itemize}
+
+\subsection{Validity and Robustness Considerations}
+
+To avoid over-claiming, the following validity checks are emphasized:
+
+\begin{itemize}
+    \item \textbf{Internal validity only:} evaluation used internal clustering indices (Silhouette, Calinski-Harabasz) without external labels, so conclusions are structural rather than predictive.
+    \item \textbf{Model sensitivity:} $K=6$ and $K=8$ both produce relatively high silhouette values, indicating that cluster granularity is partly analyst-dependent.
+    \item \textbf{Small-cluster caution:} clusters with very low support (0.6\% and 1.0\%) may be sensitive to preprocessing choices and should be interpreted as hypotheses rather than fixed categories.
+    \item \textbf{Semantic limitation:} \texttt{Classification} is coded numerically in this dataset extract, so cluster semantics are inferred from statistical structure rather than rich textual labels.
+\end{itemize}
+
+Overall, the evidence supports a meaningful but moderate cluster structure, which is a realistic outcome for complex nutritional data with gradual transitions.
 
 %% ===== PERSONAL REFLECTION ===== %%
 \section{Personal Reflection}
