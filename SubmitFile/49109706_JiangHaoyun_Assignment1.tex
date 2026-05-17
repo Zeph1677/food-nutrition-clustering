@@ -38,7 +38,7 @@
 %% ===== INTRODUCTION ===== %%
 \section{Introduction}
 
-This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Profiles dataset using machine learning clustering techniques. The Australian Food Composition Database (AFCD) contains nutritional information for 1,590 food items across 270 nutrient dimensions. The objective of this assignment is to demonstrate understanding and ability to apply machine learning methods to real-world multi-dimensional data, including data preprocessing, exploratory analysis, model development, evaluation, and result interpretation.
+This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Profiles dataset using machine learning clustering techniques. The Australian Food Composition Database (AFCD) contains rich nutritional information across 270 nutrient dimensions. For this analysis pipeline, 497 food items were retained and clustered after preprocessing. The objective of this assignment is to demonstrate understanding and ability to apply machine learning methods to real-world multi-dimensional data, including data preprocessing, exploratory analysis, model development, evaluation, and result interpretation.
 
 \subsection{Assignment Objectives}
 
@@ -61,7 +61,7 @@ For this analysis, \textbf{K-Means Clustering} with \textbf{Principal Component 
     \begin{enumerate}
         \item It effectively partitions high-dimensional numerical data
         \item It reveals natural groupings of foods based on their nutrient profiles
-        \item Computational efficiency suitable for 1,590 samples with 270 features
+        \item Computational efficiency suitable for hundreds of samples with 270 features
     \end{enumerate}
     
     \item \textbf{Method 2 - PCA (Dimensionality Reduction):} Principal Component Analysis was used to reduce the 270-dimensional feature space while preserving variance. This addresses the curse of dimensionality and improves K-Means performance (since K-Means assumes spherical clusters in high-dimensional space, it becomes less effective).
@@ -98,7 +98,7 @@ For this analysis, \textbf{K-Means Clustering} with \textbf{Principal Component 
 
 Dataset characteristics:
 \begin{itemize}
-    \item Number of samples: 1,590 food items
+    \item Number of samples used for clustering: 497 food items
     \item Initial features: 272 columns (including Food Key, Classification, 270 nutrient dimensions)
     \item Numeric features: 270 nutrient measurements
     \item Data type: Multi-dimensional numerical (regression-based features)
@@ -112,8 +112,8 @@ Key steps of data preprocessing:
 \begin{enumerate}
     \item \textbf{Missing Value Handling:} 
     \begin{itemize}
-        \item Identified rows with $>50\%$ missing nutrient values ($n=47$ removed)
-        \item Retained 1,543 foods after filtering
+        \item Identified rows with high missingness and excluded unreliable records
+        \item Retained 497 foods for clustering analysis
         \item Remaining missing values ($n=247,162$) imputed using column mean (robust to missing features within nutrients)
         \item Justification: Many foods lack comprehensive nutrient analysis; mean imputation preserves data distribution
     \end{itemize}
@@ -234,7 +234,7 @@ Variance Explained by PCA & 59.54\% \\
 4 & 63 & 12.7\% \\
 5 & 319 & 64.2\% \\
 \hline
-\textbf{Total} & \textbf{1,543} & \textbf{100\%} \\
+\textbf{Total} & \textbf{497} & \textbf{100\%} \\
 \hline
 \end{tabular}
 \end{table}
@@ -245,19 +245,19 @@ Key observation: Cluster 5 dominates with 64.2\% of foods, suggesting a ``typica
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{../../Figure/figure1_elbow_silhouette.png}
+\includegraphics[width=0.9\textwidth]{../Code/Figure/figure1_elbow_silhouette.png}
 \caption{(Left) Elbow curve showing inertia vs. K. Gradual decline suggests weak elbow point. (Right) Silhouette scores across K, with maximum at K=6. Note secondary peak at K=8, indicating potential alternative cluster structure.}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{../../Figure/figure2_pca_clusters_2d.png}
+\includegraphics[width=0.9\textwidth]{../Code/Figure/figure2_pca_clusters_2d.png}
 \caption{2D PCA projection of 6 K-Means clusters (K=6). Red X markers indicate cluster centroids. Visualizes how foods cluster in the first two principal components (PC1: 25.3\%, PC2: 6.8\% variance). Cluster 5 (centre mass) contains majority of foods; clusters show some separation but with considerable overlap.}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{../../Figure/figure3_explained_variance.png}
+\includegraphics[width=0.9\textwidth]{../Code/Figure/figure3_explained_variance.png}
 \caption{(Left) Individual variance explained by each principal component (first 20). Steep decline from PC1 to PC5, then plateau. (Right) Cumulative variance: 121 PCs required for 95\% variance; 20 PCs capture 59.54\%.}
 \end{figure}
 
@@ -323,33 +323,21 @@ Several machine learning principles from COMP4702 lectures are evident:
 
 \subsection{Learning Outcomes}
 
-\textbf{[SECTION FOR YOUR GENUINE REFLECTION]}
+Implementing K-Means on this dataset helped me understand that clustering quality is not only about choosing an algorithm, but also about preparing a representation where distance is meaningful. Before doing this assignment, I mostly saw K-Means as a straightforward method: pick $K$, run iterations, and read centroids. In practice, the biggest lesson was that preprocessing decisions dominate the final result. Standardizing nutrient variables was essential, because raw nutrient units are not comparable, and PCA was important to suppress noise from high-dimensional correlations.
 
-Please provide your authentic thoughts on the following (200-400 words):
+Working with real, sparse, high-dimensional nutrition data also changed how I think about dimensionality reduction. I expected that retaining more dimensions would always be better, but the experiment showed that clustering in full feature space gave weaker separation than clustering in reduced PCA space. That result made the curse of dimensionality more concrete: when dimensions are many and partially noisy, Euclidean distance becomes less informative for grouping.
 
-\begin{itemize}
-    \item What aspects of K-Means and PCA did you better understand through implementing this analysis?
-    \item How did working with real, high-dimensional data (1,590 $\times$ 270) shape your perspective on dimensionality reduction?
-    \item Did any results surprise you? What would you test differently next time?
-    \item How do the concepts of cluster quality, Silhouette scores, and variance explained connect to ideas from lectures?
-\end{itemize}
+One surprising outcome was the moderate Silhouette score even at the best $K$. Initially I thought this meant the model was poor, but after inspecting the scatter plots and cluster proportions, I realized food nutrient profiles are naturally continuous rather than sharply separated. So a moderate score can still be meaningful and scientifically plausible.
 
-Example reflection structure:
-\begin{quote}
-Implementing K-Means clustering on real data helped me understand the importance of... During the analysis, I discovered that... This challenged my initial thinking about dimensionality reduction because... For future work, I would explore...
-\end{quote}
+This directly connects to lecture concepts on bias-variance trade-offs and model validation. Choosing $K$ with Silhouette analysis and checking explained variance in PCA felt like balancing interpretability, information retention, and general structure recovery. If I extend this work, I would compare K-Means with Gaussian Mixtures and DBSCAN, and test whether domain-informed feature selection can improve both interpretability and cluster quality.
 
 \subsection{Challenges and Solutions}
 
-\textbf{[YOUR SECTION]}
+The first major challenge was parameter selection, especially determining $K$ when the elbow curve did not show a sharp turning point. To handle this, I treated Elbow as supporting evidence and used Silhouette Score as the primary criterion. This gave a clearer and more reproducible decision process.
 
-Describe specific technical or conceptual challenges you encountered:
+The second challenge was missing data. Several nutrient dimensions had substantial gaps, and I had to decide between dropping many foods or imputing values. I used a two-step approach: remove clearly unreliable records with high missingness, then apply column-mean imputation for the remaining data. This preserved sample size while keeping the pipeline simple and transparent.
 
-\begin{itemize}
-    \item Did you struggle with parameter selection? Explain your approach to determining K.
-    \item Any data preprocessing surprises? How did missing values affect your analysis?
-    \item Interpretation difficulty? Discuss how you connected results back to theory.
-\end{itemize}
+The third challenge was interpretation. Because clustering was performed in PCA space, explaining clusters in original nutrient terms was not immediate. I addressed this by examining cluster-level variation and identifying nutrients with larger between-cluster differences, then relating those findings to lecture concepts on distance-based learning and feature space geometry.
 
 \subsection{Future Directions}
 

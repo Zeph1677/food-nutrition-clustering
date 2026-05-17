@@ -15,11 +15,34 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score, calinski_harabasz_score
 import warnings
+import os
+from pathlib import Path
+
 warnings.filterwarnings('ignore')
 
 # Set plotting style
 plt.style.use('seaborn-v0_8-darkgrid')
 sns.set_palette("husl")
+
+# ============================================================================
+# FILE PATH CONFIGURATION
+# ============================================================================
+
+# Define project root and file paths
+PROJECT_ROOT = Path(__file__).parent.parent
+DATA_DIR = PROJECT_ROOT / "Code" / "Data"
+FIGURE_DIR = PROJECT_ROOT / "Code" / "Figure"
+INPUT_FILE = PROJECT_ROOT / "AFCD Release 3 - Nutrient profiles.xlsx"
+OUTPUT_CSV = DATA_DIR / "cluster_assignments.csv"
+
+# Create output directories if they don't exist
+FIGURE_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+print(f"Project Root: {PROJECT_ROOT}")
+print(f"Input File: {INPUT_FILE}")
+print(f"Output Directory: {DATA_DIR}")
+print(f"Figure Directory: {FIGURE_DIR}\n")
 
 # ============================================================================
 # 1. DATA LOADING AND PREPROCESSING
@@ -30,7 +53,7 @@ print("STEP 1: DATA LOADING AND PREPROCESSING")
 print("=" * 80)
 
 # Load the dataset
-file_path = "AFCD Release 3 - Nutrient profiles.xlsx"
+file_path = str(INPUT_FILE)
 df = pd.read_excel(file_path, sheet_name='All solids & liquids per 100 g', header=0)
 
 # Remove the header row embedded in the data
@@ -206,8 +229,9 @@ ax2.axvline(x=optimal_k_silhouette, color='g', linestyle='--', linewidth=2, labe
 ax2.legend()
 
 plt.tight_layout()
-plt.savefig('figure1_elbow_silhouette.png', dpi=300, bbox_inches='tight')
-print("Saved: figure1_elbow_silhouette.png")
+fig_path1 = FIGURE_DIR / "figure1_elbow_silhouette.png"
+plt.savefig(str(fig_path1), dpi=300, bbox_inches='tight')
+print(f"Saved: {fig_path1}")
 plt.close()
 
 # ============================================================================
@@ -235,8 +259,9 @@ ax.legend(fontsize=10)
 ax.grid(True, alpha=0.3)
 
 plt.tight_layout()
-plt.savefig('figure2_pca_clusters_2d.png', dpi=300, bbox_inches='tight')
-print("Saved: figure2_pca_clusters_2d.png")
+fig_path2 = FIGURE_DIR / "figure2_pca_clusters_2d.png"
+plt.savefig(str(fig_path2), dpi=300, bbox_inches='tight')
+print(f"Saved: {fig_path2}")
 plt.close()
 
 # ============================================================================
@@ -266,8 +291,9 @@ ax2.grid(True, alpha=0.3)
 ax2.set_xlim(0, 50)
 
 plt.tight_layout()
-plt.savefig('figure3_explained_variance.png', dpi=300, bbox_inches='tight')
-print("Saved: figure3_explained_variance.png")
+fig_path3 = FIGURE_DIR / "figure3_explained_variance.png"
+plt.savefig(str(fig_path3), dpi=300, bbox_inches='tight')
+print(f"Saved: {fig_path3}")
 plt.close()
 
 # ============================================================================
@@ -298,15 +324,15 @@ for idx in top_features_idx:
 # ============================================================================
 
 # Save cluster assignments
-df[['Food_Key', 'Classification', 'Cluster']].to_csv('cluster_assignments.csv', index=False)
+df[['Food_Key', 'Classification', 'Cluster']].to_csv(str(OUTPUT_CSV), index=False)
 print("\n" + "=" * 80)
 print("Analysis Complete!")
 print("=" * 80)
 print(f"Results saved:")
-print(f"  - figure1_elbow_silhouette.png")
-print(f"  - figure2_pca_clusters_2d.png")
-print(f"  - figure3_explained_variance.png")
-print(f"  - cluster_assignments.csv")
+print(f"  - {FIGURE_DIR / 'figure1_elbow_silhouette.png'}")
+print(f"  - {FIGURE_DIR / 'figure2_pca_clusters_2d.png'}")
+print(f"  - {FIGURE_DIR / 'figure3_explained_variance.png'}")
+print(f"  - {OUTPUT_CSV}")
 
 # Print performance summary
 print(f"\nModel Performance Summary:")
