@@ -93,6 +93,7 @@ def main() -> None:
     output_cluster_profile = data_dir / "cluster_top_features.csv"
     output_gmm_selection = data_dir / "gmm_model_selection.csv"
     output_gmm_uncertainty = data_dir / "gmm_uncertainty_summary.csv"
+    output_correlation_pairs = data_dir / "correlation_top_pairs.csv"
 
     print("=" * 90)
     print("COMP4702 ADVANCED UNSUPERVISED CLUSTERING PIPELINE")
@@ -140,7 +141,7 @@ def main() -> None:
     print(f"Rows retained: {len(df)} / {initial_rows}")
     print(f"Features retained (non-zero variance): {X_numeric.shape[1]}")
 
-    print("\n[2/8] Standardization and PCA...")
+    print("\n[2/9] Standardization and PCA...")
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X_numeric)
 
@@ -158,7 +159,44 @@ def main() -> None:
         f"(cumulative variance={cumsum_var[n_components - 1]:.4f})"
     )
 
-    print("\n[3/8] K selection for K-Means...")
+    print("\n[3/9] Correlation structure diagnostics...")
+    active_df = pd.DataFrame(X_numeric, columns=selected_cols)
+    corr_matrix = active_df.corr()
+    abs_corr = corr_matrix.abs()
+    upper_mask = np.triu(np.ones(abs_corr.shape, dtype=bool), k=1)
+    corr_pairs = (
+        abs_corr.where(upper_mask)
+        .stack()
+        .reset_index()
+        .rename(columns={"level_0": "feature_1", "level_1": "feature_2", 0: "abs_correlation"})
+        .sort_values("abs_correlation", ascending=False)
+        .reset_index(drop=True)
+    )
+    corr_pairs["correlation"] = corr_pairs.apply(
+        lambda row: corr_matrix.loc[row["feature_1"], row["feature_2"]], axis=1
+    )
+    corr_pairs = corr_pairs[["feature_1", "feature_2", "correlation", "abs_correlation"]]
+    corr_pairs.head(20).to_csv(output_correlation_pairs, index=False)
+
+    strong_pairs_08 = int((corr_pairs["abs_correlation"] >= 0.8).sum())
+    strong_pairs_07 = int((corr_pairs["abs_correlation"] >= 0.7).sum())
+    top_corr_row = corr_pairs.iloc[0]
+    heatmap_feature_count = min(24, len(selected_cols))
+    top_var_idx = np.argsort(np.var(X_numeric, axis=0))[-heatmap_feature_count:]
+    heatmap_cols = [selected_cols[idx] for idx in top_var_idx]
+    heatmap_corr = active_df[heatmap_cols].corr()
+
+    print(
+        "Top correlation pair: "
+        f"{top_corr_row['feature_1']} vs {top_corr_row['feature_2']} = "
+        f"{top_corr_row['correlation']:.4f}"
+    )
+    print(
+        f"Strong correlation pairs: |r|>=0.7 -> {strong_pairs_07}, "
+        f"|r|>=0.8 -> {strong_pairs_08}"
+    )
+
+    print("\n[4/9] K selection for K-Means...")
     k_rows = []
     inertias = []
     silhouettes = []
@@ -189,7 +227,7 @@ def main() -> None:
     best_k = int(k_metrics_df.loc[k_metrics_df["silhouette"].idxmax(), "k"])
     print(f"Selected K from maximum silhouette: {best_k}")
 
-    print("\n[4/8] Training baseline K-Means and advanced comparison models...")
+    print("\n[5/9] Training baseline K-Means and advanced comparison models...")
     kmeans_final = KMeans(n_clusters=best_k, random_state=RANDOM_STATE, n_init=20)
     labels_kmeans = kmeans_final.fit_predict(X_pca)
 
@@ -347,7 +385,7 @@ def main() -> None:
         f"mean normalized entropy={gmm_entropy.mean():.4f}"
     )
 
-    print("\n[5/8] Sensitivity analysis (PCA components and scaler choice)...")
+    print("\n[6/9] Sensitivity analysis (PCA components and scaler choice)...")
     component_rows = []
     for n_comp in [5, 10, 15, 20, 30, 50]:
         if n_comp > X_pca_full.shape[1]:
@@ -389,7 +427,7 @@ def main() -> None:
     scaler_df = pd.DataFrame(scaler_rows)
     scaler_df.to_csv(output_scaler_sensitivity, index=False)
 
-    print("\n[6/8] K-Means stability analysis over random seeds...")
+    print("\n[7/9] K-Means stability analysis over random seeds...")
     stability_rows = []
     base_labels = labels_kmeans
     for seed in range(30):
@@ -408,7 +446,7 @@ def main() -> None:
         f"min={stability_df['ari_vs_seed42'].min():.4f}"
     )
 
-    print("\n[7/8] Cluster profiling and export files...")
+    print("\n[8/9] Cluster profiling and export files...")
     centers_in_scaled_space = (
         kmeans_final.cluster_centers_ @ pca_full.components_[:n_components, :]
     ) + pca_full.mean_
@@ -445,7 +483,7 @@ def main() -> None:
         "Cluster_DBSCAN",
     ]].to_csv(output_clusters, index=False)
 
-    print("\n[8/8] Generating figures...")
+    print("\n[9/9] Generating figures...")
     # Figure 1: Elbow + silhouette
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
     ax1.plot(K_RANGE, inertias, "bo-", linewidth=2, markersize=7)
@@ -539,6 +577,28 @@ def main() -> None:
     plt.savefig(figure_dir / "figure5_kmeans_stability.png", dpi=300, bbox_inches="tight")
     plt.close()
 
+    # Figure 6: feature correlation heatmap
+    fig, ax = plt.subplots(figsize=(12, 10))
+    sns.heatmap(
+        heatmap_corr,
+        cmap="coolwarm",
+        center=0,
+        vmin=-1,
+        vmax=1,
+        square=True,
+        ax=ax,
+        cbar_kws={"label": "Pearson correlation"},
+    )
+    ax.set_title(
+        "Correlation Heatmap of High-Variance Nutrient Features",
+        fontweight="bold",
+    )
+    plt.xticks(rotation=90, fontsize=8)
+    plt.yticks(rotation=0, fontsize=8)
+    plt.tight_layout()
+    plt.savefig(figure_dir / "figure6_correlation_heatmap.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
     print("\n" + "=" * 90)
     print("Analysis complete. Key outputs:")
     print(f"- {output_clusters}")
@@ -550,11 +610,13 @@ def main() -> None:
     print(f"- {output_cluster_profile}")
     print(f"- {output_gmm_selection}")
     print(f"- {output_gmm_uncertainty}")
+    print(f"- {output_correlation_pairs}")
     print(f"- {figure_dir / 'figure1_elbow_silhouette.png'}")
     print(f"- {figure_dir / 'figure2_pca_clusters_2d.png'}")
     print(f"- {figure_dir / 'figure3_explained_variance.png'}")
     print(f"- {figure_dir / 'figure4_model_comparison.png'}")
     print(f"- {figure_dir / 'figure5_kmeans_stability.png'}")
+    print(f"- {figure_dir / 'figure6_correlation_heatmap.png'}")
     print("=" * 90)
 
     print("\nModel Performance Summary:")

@@ -179,6 +179,14 @@ Key steps of data preprocessing:
         \item Critical for K-Means: different nutrients have vastly different scales (e.g., protein: 0-50g, vitamin A: 0-12000 IU)
         \item Verified: post-scaling mean $\approx 0$, std $\approx 1$
     \end{itemize}
+
+    \item \textbf{Correlation Structure Diagnostics:}
+    \begin{itemize}
+        \item Computed a Pearson correlation matrix on all 241 active nutrient features after imputation
+        \item Exported the strongest 20 absolute correlation pairs for audit and report use
+        \item Found 288 feature pairs with $|r| \geq 0.7$ and 187 pairs with $|r| \geq 0.8$, confirming substantial redundancy in the nutrient space
+        \item For readability, the heatmap visualization focuses on the 24 highest-variance features rather than the full $241 \times 241$ matrix
+    \end{itemize}
     
     \item \textbf{Dimensionality Reduction (PCA):} 
     \begin{itemize}
@@ -380,6 +388,30 @@ Beyond size balance, cluster interpretability was examined by counting how many 
 
 Interpretation: Clusters 5 and 6 are tiny and internally homogeneous (single classification code each), supporting the view that they represent narrow nutritional niches. Cluster 0 is both large and diverse, consistent with a central ``background'' food profile that spans many food classes.
 
+\subsubsection{Correlation Matrix Analysis}
+
+Before clustering, I examined the correlation structure of the active nutrient features to test whether the distance-based pipeline was operating in a highly redundant space. Pearson correlations were computed across all 241 retained nutrients after mean imputation.
+
+The results showed strong multicollinearity: 288 feature pairs had $|r| \geq 0.7$ and 187 pairs had $|r| \geq 0.8$. The strongest observed pair was \texttt{Nutrient\_196} versus \texttt{Nutrient\_198} with $r = 1.0000$, and several other pairs exceeded $r = 0.98$. This matters because highly correlated nutrient dimensions can make raw Euclidean distances overweight duplicated information, which in turn weakens direct clustering in the full feature space.
+
+For presentation, Figure 6 shows a heatmap restricted to the 24 highest-variance nutrient features. This produces a readable summary of the same pattern: several clear positive-correlation blocks are visible, supporting the decision to use PCA before K-Means.
+
+\begin{table}[ht]
+\centering
+\caption{Top Absolute Correlation Pairs Among Active Nutrient Features}
+\begin{tabular}{lll}
+\toprule
+\textbf{Feature 1} & \textbf{Feature 2} & \textbf{Correlation} \\
+\midrule
+\texttt{Nutrient\_196} & \texttt{Nutrient\_198} & 1.0000 \\
+\texttt{Nutrient\_86} & \texttt{Nutrient\_268} & 1.0000 \\
+\texttt{Nutrient\_36} & \texttt{Nutrient\_37} & 0.9987 \\
+\texttt{Nutrient\_2} & \texttt{Nutrient\_3} & 0.9980 \\
+\texttt{Nutrient\_195} & \texttt{Nutrient\_202} & 0.9961 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Visualizations}
 
 \begin{figure}[ht]
@@ -410,6 +442,12 @@ Interpretation: Clusters 5 and 6 are tiny and internally homogeneous (single cla
 \centering
 \includegraphics[width=0.72\textwidth]{../Code/Figure/figure5_kmeans_stability.png}
 \caption{K-Means stability across random seeds measured by ARI versus seed 42 labels. Mean ARI = 0.7531 (std = 0.1000), showing moderate sensitivity to initialization.}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.88\textwidth]{../Code/Figure/figure6_correlation_heatmap.png}
+\caption{Pearson correlation heatmap for the 24 highest-variance nutrient features. Multiple high-correlation blocks are visible, indicating redundancy in the original nutrient space and motivating PCA before distance-based clustering.}
 \end{figure}
 
 \subsubsection{Feature Importance and Cluster Characterization}
@@ -518,6 +556,8 @@ The analysis reveals the following key findings:
 
     \item \textbf{Strong representation effect:} Without PCA, silhouette dropped to 0.0859, showing that dimensionality reduction is crucial rather than optional for this distance-based pipeline.
 
+    \item \textbf{Correlation evidence supports PCA:} The raw nutrient space contains extensive redundancy, with 288 pairs above $|r|=0.7$. The correlation matrix therefore supports, rather than merely accompanies, the decision to reduce dimensionality before clustering.
+
     \item \textbf{Complex-model insight:} The BIC-selected GMM chose a richer 12-component full-covariance structure, but still reached only silhouette 0.2042. This is important: a more expressive probabilistic model did not overturn the core conclusion, so K-Means is not being chosen merely for simplicity.
 
     \item \textbf{Cross-model robustness:} Agglomerative clustering (0.1997) and the selected GMM (ARI 0.5367 vs K-Means) show partial but not perfect agreement with the baseline, while DBSCAN found dense cores with 11.27\% noise. The nutrient structure is therefore real, but perspective-dependent.
@@ -533,6 +573,8 @@ Several machine learning principles from COMP4702 lectures are deeply embedded i
     \item[Unsupervised Learning and Structure Discovery:] K-Means exemplifies unsupervised learning because no ground truth labels guide optimization. The algorithm discovers latent structure purely from distances in feature space. Unlike supervised classification, which optimizes to known categories, unsupervised methods assume that structure visible in data geometry is valuable. The moderate Silhouette score (0.24) reflects reality: real-world nutritional data has structure, but not the crisp separation found in synthetic toy problems. This teaches humility about real data messiness.
     
     \item[Curse of Dimensionality:] At 241 active nutrient dimensions, raw Euclidean distances become much less informative. Empirically, silhouette dropped from 0.2401 (PCA-reduced) to 0.0859 (no PCA), a substantial degradation. This concretely demonstrates why representation learning is essential before distance-based clustering in high-dimensional nutrition data.
+    
+    \item[Correlation and Redundancy:] The correlation matrix showed many strongly correlated nutrient pairs, which means the original feature space contains duplicated information. This links directly to lecture material on redundancy, multicollinearity, and feature extraction: PCA is not just a compression trick here, it is a way to re-express a correlated nutrient space in orthogonal directions.
     
     \item[Dimensionality Reduction: Bias-Variance Trade-off:] Selecting 20 components (59.54\% variance) instead of all 241 dimensions is a practical compromise between information retention and algorithmic stability. The sensitivity test showed that compactness-oriented metrics can improve with fewer components, highlighting that maximizing retained variance and maximizing cluster separation are different objectives.
     
@@ -892,9 +934,11 @@ print('Models saved successfully')
     \item \texttt{figure3\_explained\_variance.png} -- PCA explained variance diagnostics
     \item \texttt{figure4\_model\_comparison.png} -- Silhouette comparison across algorithms
     \item \texttt{figure5\_kmeans\_stability.png} -- Stability histogram across random seeds
+    \item \texttt{figure6\_correlation\_heatmap.png} -- Pearson correlation heatmap for high-variance nutrient features
     \item \texttt{cluster\_assignments.csv} -- Multi-model cluster labels per food
     \item \texttt{k\_selection\_metrics.csv} and \texttt{model\_comparison.csv} -- core quantitative diagnostics
     \item \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, and \texttt{kmeans\_stability.csv} -- robustness and reproducibility diagnostics
+    \item \texttt{correlation\_top\_pairs.csv} -- strongest absolute nutrient correlations used in the matrix analysis
 \end{itemize}
 
 \section{References}
