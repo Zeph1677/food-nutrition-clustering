@@ -35,6 +35,8 @@ sns.set_palette("husl")
 RANDOM_STATE = 42
 K_RANGE = list(range(2, 11))
 TARGET_PCA_COMPONENTS = 20
+GMM_K_RANGE = list(range(2, 13))
+GMM_COVARIANCE_TYPES = ["full", "tied", "diag", "spherical"]
 
 
 def evaluate_clustering(X: np.ndarray, labels: np.ndarray) -> dict:
@@ -58,6 +60,16 @@ def evaluate_clustering(X: np.ndarray, labels: np.ndarray) -> dict:
     }
 
 
+def normalized_entropy(probabilities: np.ndarray) -> np.ndarray:
+    """Return row-wise normalized entropy in [0, 1]."""
+    clipped = np.clip(probabilities, 1e-12, 1.0)
+    entropy = -(clipped * np.log(clipped)).sum(axis=1)
+    max_entropy = np.log(probabilities.shape[1])
+    if max_entropy <= 0:
+        return np.zeros(probabilities.shape[0])
+    return entropy / max_entropy
+
+
 def main() -> None:
     project_root = Path(__file__).resolve().parent.parent
     data_dir = project_root / "Code" / "Data"
@@ -79,6 +91,8 @@ def main() -> None:
     output_scaler_sensitivity = data_dir / "scaler_sensitivity.csv"
     output_stability = data_dir / "kmeans_stability.csv"
     output_cluster_profile = data_dir / "cluster_top_features.csv"
+    output_gmm_selection = data_dir / "gmm_model_selection.csv"
+    output_gmm_uncertainty = data_dir / "gmm_uncertainty_summary.csv"
 
     print("=" * 90)
     print("COMP4702 ADVANCED UNSUPERVISED CLUSTERING PIPELINE")
@@ -179,13 +193,59 @@ def main() -> None:
     kmeans_final = KMeans(n_clusters=best_k, random_state=RANDOM_STATE, n_init=20)
     labels_kmeans = kmeans_final.fit_predict(X_pca)
 
-    gmm = GaussianMixture(
-        n_components=best_k,
-        covariance_type="full",
-        random_state=RANDOM_STATE,
-        n_init=10,
+    print("Selecting GMM with BIC over covariance structures and component counts...")
+    gmm_rows = []
+    best_gmm = None
+    best_bic = np.inf
+    for covariance_type in GMM_COVARIANCE_TYPES:
+        for gmm_components in GMM_K_RANGE:
+            gmm_candidate = GaussianMixture(
+                n_components=gmm_components,
+                covariance_type=covariance_type,
+                random_state=RANDOM_STATE,
+                n_init=5,
+                max_iter=300,
+            )
+            labels_candidate = gmm_candidate.fit_predict(X_pca)
+            metrics_candidate = evaluate_clustering(X_pca, labels_candidate)
+            bic = gmm_candidate.bic(X_pca)
+            aic = gmm_candidate.aic(X_pca)
+            gmm_rows.append(
+                {
+                    "covariance_type": covariance_type,
+                    "n_components": gmm_components,
+                    "bic": bic,
+                    "aic": aic,
+                    "silhouette": metrics_candidate["silhouette"],
+                    "calinski_harabasz": metrics_candidate["calinski_harabasz"],
+                    "davies_bouldin": metrics_candidate["davies_bouldin"],
+                }
+            )
+            if bic < best_bic:
+                best_bic = bic
+                best_gmm = gmm_candidate
+
+    gmm_selection_df = pd.DataFrame(gmm_rows).sort_values("bic").reset_index(drop=True)
+    gmm_selection_df.to_csv(output_gmm_selection, index=False)
+
+    labels_gmm = best_gmm.predict(X_pca)
+    gmm_prob = best_gmm.predict_proba(X_pca)
+    gmm_entropy = normalized_entropy(gmm_prob)
+    gmm_max_prob = gmm_prob.max(axis=1)
+    gmm_uncertainty_df = pd.DataFrame(
+        [
+            {
+                "selected_covariance_type": best_gmm.covariance_type,
+                "selected_n_components": int(best_gmm.n_components),
+                "mean_max_posterior": float(gmm_max_prob.mean()),
+                "median_max_posterior": float(np.median(gmm_max_prob)),
+                "share_max_posterior_ge_0_8": float(np.mean(gmm_max_prob >= 0.8)),
+                "mean_normalized_entropy": float(gmm_entropy.mean()),
+                "median_normalized_entropy": float(np.median(gmm_entropy)),
+            }
+        ]
     )
-    labels_gmm = gmm.fit_predict(X_pca)
+    gmm_uncertainty_df.to_csv(output_gmm_uncertainty, index=False)
 
     agg = AgglomerativeClustering(n_clusters=best_k, linkage="ward")
     labels_agg = agg.fit_predict(X_pca)
@@ -251,7 +311,11 @@ def main() -> None:
             "model": "GMM",
             **gmm_metrics,
             "ari_vs_kmeans": adjusted_rand_score(labels_kmeans, labels_gmm),
-            "extra": "full covariance",
+            "extra": (
+                f"BIC-selected: k={best_gmm.n_components}, "
+                f"cov={best_gmm.covariance_type}, "
+                f"mean max p={gmm_max_prob.mean():.3f}"
+            ),
         },
         {
             "model": "Agglomerative",
@@ -276,6 +340,12 @@ def main() -> None:
 
     print("Model comparison summary:")
     print(model_cmp_df[["model", "silhouette", "n_clusters", "ari_vs_kmeans", "noise_ratio"]])
+    print(
+        "Selected GMM: "
+        f"k={best_gmm.n_components}, cov={best_gmm.covariance_type}, "
+        f"mean max posterior={gmm_max_prob.mean():.4f}, "
+        f"mean normalized entropy={gmm_entropy.mean():.4f}"
+    )
 
     print("\n[5/8] Sensitivity analysis (PCA components and scaler choice)...")
     component_rows = []
@@ -478,6 +548,8 @@ def main() -> None:
     print(f"- {output_scaler_sensitivity}")
     print(f"- {output_stability}")
     print(f"- {output_cluster_profile}")
+    print(f"- {output_gmm_selection}")
+    print(f"- {output_gmm_uncertainty}")
     print(f"- {figure_dir / 'figure1_elbow_silhouette.png'}")
     print(f"- {figure_dir / 'figure2_pca_clusters_2d.png'}")
     print(f"- {figure_dir / 'figure3_explained_variance.png'}")
@@ -490,6 +562,11 @@ def main() -> None:
     print(f"  KMeans silhouette: {km_metrics['silhouette']:.4f}")
     print(f"  KMeans CH index: {km_metrics['calinski_harabasz']:.2f}")
     print(f"  KMeans DB index: {km_metrics['davies_bouldin']:.4f}")
+    print(
+        f"  Selected GMM: k={best_gmm.n_components}, "
+        f"covariance={best_gmm.covariance_type}, "
+        f"silhouette={gmm_metrics['silhouette']:.4f}"
+    )
     print(f"  PCA components used: {n_components}")
     print(f"  Variance explained by used PCs: {cumsum_var[n_components - 1]:.4f}")
 

@@ -1,0 +1,2 @@
+selected_covariance_type,selected_n_components,mean_max_posterior,median_max_posterior,share_max_posterior_ge_0_8,mean_normalized_entropy,median_normalized_entropy
+full,12,0.9980860457579082,1.0,0.993963782696177,0.0021263026544522438,1.2231494985984473e-10
