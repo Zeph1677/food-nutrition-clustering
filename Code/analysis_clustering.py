@@ -665,7 +665,11 @@ def main() -> None:
     # Figure 4: model silhouette comparison
     fig, ax = plt.subplots(figsize=(8, 5))
     plot_df = model_cmp_df.copy()
-    ax.bar(plot_df["model"], plot_df["silhouette"], color=["#2E86AB", "#A23B72", "#F18F01", "#6C757D"])
+    ax.bar(
+        plot_df["model"],
+        plot_df["silhouette"],
+        color=["#2E86AB", "#A23B72", "#F18F01", "#6C757D", "#1B998B"],
+    )
     ax.set_title("Silhouette Comparison Across Clustering Models", fontweight="bold")
     ax.set_ylabel("Silhouette Score")
     ax.set_xlabel("Model")

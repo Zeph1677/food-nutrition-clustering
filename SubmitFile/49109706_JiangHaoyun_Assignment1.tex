@@ -89,7 +89,7 @@ For this analysis, I used a \textbf{multi-track unsupervised design} with three 
     \begin{enumerate}
         \item It effectively partitions high-dimensional numerical data with computational efficiency $O(n \cdot k \cdot d \cdot t)$ where $t$ is iterations
         \item It reveals natural groupings of foods based on their nutrient profiles with interpretable cluster centers
-        \item It scales well to hundreds of samples with 270 features when combined with dimensionality reduction
+        \item It scales well to hundreds of samples with 243 active features when combined with dimensionality reduction
         \item The hard assignment (each point to one cluster) aligns with food classification tasks
     \end{enumerate}
     
@@ -113,7 +113,7 @@ For this analysis, I used a \textbf{multi-track unsupervised design} with three 
     \begin{equation}
     \min_{\mathbf{H}} \mathrm{tr}\!\left(\mathbf{H}^T \mathbf{L} \mathbf{H}\right) \quad \text{subject to} \quad \mathbf{H}^T \mathbf{H} = \mathbf{I}
     \end{equation}
-    where $\mathbf{L} = \mathbf{D} - \mathbf{W}$ is the normalized graph Laplacian and $\mathbf{H}$ contains the leading eigenvectors. Assignment is then performed by K-Means on the spectral embedding. Unlike K-Means, Spectral Clustering can detect non-convex manifold structure. Used $k$NN affinity with 10 neighbours.
+    where $\mathbf{L}_{\mathrm{sym}} = \mathbf{I} - \mathbf{D}^{-1/2}\mathbf{W}\mathbf{D}^{-1/2}$ is the normalized graph Laplacian and $\mathbf{H}$ contains the leading eigenvectors. Assignment is then performed by K-Means on the spectral embedding. Unlike K-Means, Spectral Clustering can detect non-convex manifold structure. Used $k$NN affinity with 10 neighbours.
     
     \item \textbf{Alternative Methods:} To validate robustness from further perspectives:
     \begin{itemize}
@@ -537,7 +537,7 @@ where $x_{i,d}$ is nutrient $d$ for food $i$, $\bar{x}_d$ is global mean, and $C
     \item \textbf{Initialization sensitivity exists:} Across 30 random seeds, mean ARI against seed-42 labels was 0.7402 (std 0.1155), so conclusions should be interpreted as stable at a broad level but not perfectly deterministic.
 \end{itemize}
 
-\noindent The first 5 principal components capture 30.61\% of total variance, which indicates cluster separation is still driven by distributed combinations of nutrients rather than any single nutrient axis.
+\noindent The first 5 principal components capture 39.19\% of total variance, which indicates cluster separation is still driven by distributed combinations of nutrients rather than any single nutrient axis.
 
 \subsubsection{Comparison with Alternative Clustering Methods}
 
@@ -973,21 +973,14 @@ for name, scaler_obj in scalers.items():
 results_df = pd.DataFrame({
     'Food_Key': X_original['Food_Key'],
     'Classification': X_original['Classification'],
-    'Cluster': cluster_labels,
-    'Silhouette_Coefficient': silhouette_samples(X_pca_reduced, 
-                                                  cluster_labels)
+    'Cluster_KMeans': cluster_labels,
+    'Cluster_GMM': gmm_labels,
+    'Cluster_Agglomerative': agg_labels,
+    'Cluster_Spectral': labels_spectral,
+    'Cluster_DBSCAN': dbscan_labels,
 })
 
 results_df.to_csv('cluster_assignments.csv', index=False)
-
-# Save PCA model and K-Means model for downstream use
-import pickle
-with open('pca_model.pkl', 'wb') as f:
-    pickle.dump(pca, f)
-with open('kmeans_model.pkl', 'wb') as f:
-    pickle.dump(kmeans_final, f)
-
-print('Models saved successfully')
 \end{verbatim}
 
 \subsection{Generated Outputs}
@@ -1017,6 +1010,8 @@ Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. \textit{Computing i
 McKinney, W. (2010). Data structures for statistical computing in Python. In \textit{Proceedings of the 9th Python in Science Conference} (pp. 56--61). https://doi.org/10.25080/Majora-92bf1922-00a
 
 Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., \& Duchesnay, E. (2011). Scikit-learn: Machine learning in Python. \textit{Journal of Machine Learning Research}, \textit{12}, 2825--2830. https://jmlr.org/papers/v12/pedregosa11a.html
+
+Tibshirani, R., Walther, G., \& Hastie, T. (2001). Estimating the number of clusters in a data set via the gap statistic. \textit{Journal of the Royal Statistical Society: Series B (Statistical Methodology)}, \textit{63}(2), 411--423. https://doi.org/10.1111/1467-9868.00293
 
 The University of Queensland. (2026). \textit{COMP4702 Machine Learning lecture notes: Unsupervised learning and dimensionality reduction} [Course materials].
 
