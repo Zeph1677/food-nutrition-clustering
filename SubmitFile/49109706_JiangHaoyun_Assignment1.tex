@@ -564,7 +564,7 @@ To evaluate robustness of modelling choices, we tested the following configurati
         \item StandardScaler: silhouette = 0.2521
         \item MinMaxScaler: silhouette = 0.2412
         \item RobustScaler: silhouette = 0.7098
-        \item Interpretation: the RobustScaler jump is likely a representation artefact from aggressive outlier compression. Because this value is far outside the pattern of all other modelling results and did not improve semantic interpretability of cluster profiles, StandardScaler was retained as the conservative and reproducible baseline.
+        \item Interpretation: the RobustScaler jump is likely a representation artefact from aggressive outlier compression. Because this value is far outside the pattern of the multi-model evidence and reduced cross-model comparability, StandardScaler was retained as the conservative and reproducible baseline (see \texttt{scaler\_sensitivity.csv} and \texttt{model\_comparison.csv}).
     \end{itemize}
 
     \item \textbf{Variation 4 - PCA component sensitivity:}
@@ -593,15 +593,15 @@ The analysis reveals the following key findings:
 
     \item \textbf{Central tendency with minority extremes:} Cluster 4 (38.03\%) forms a broad background profile spanning 87 unique food classifications, while Cluster 0 (1.01\%, 5 foods) captures an extreme nutritional niche.
 
-    \item \textbf{Strong representation effect:} Without PCA, silhouette dropped to 0.1404, showing that dimensionality reduction nearly doubles partition quality for this distance-based pipeline.
+    \item \textbf{Strong representation effect:} Without PCA, silhouette dropped to 0.1404, showing that dimensionality reduction nearly doubles partition quality for this distance-based pipeline. Evidence: \texttt{no\_pca\_baseline.csv} and \texttt{k\_selection\_metrics.csv}.
 
     \item \textbf{Correlation evidence supports PCA:} The raw nutrient space contains extensive redundancy, with 335 pairs above $|r|=0.7$ including two perfectly correlated pairs. PCA is therefore essential rather than decorative.
 
     \item \textbf{Complex-model insight:} The BIC-selected GMM chose a richer 12-component full-covariance structure, but reached only silhouette 0.2345. A more expressive model did not overturn the core conclusion, validating K-Means as the final reporting model.
 
-    \item \textbf{Cross-model robustness:} Cross-algorithm ARI values (0.5054--0.5997) confirm partial consensus across all methods, while DBSCAN found dense cores with 11.07\% noise. Structure is real but perspective-dependent.
+    \item \textbf{Cross-model robustness:} Cross-algorithm ARI values (0.5054--0.5997) confirm partial consensus across all methods, while DBSCAN found dense cores with 11.07\% noise. Evidence is reported in Table~2 and the exported comparison table. Structure is real but perspective-dependent.
 
-    \item \textbf{Stability caveat:} K-Means seed sensitivity was non-negligible (mean ARI 0.7402, std 0.1155), so subgroup-level interpretations should be treated as robust trends rather than exact partitions.
+    \item \textbf{Stability caveat:} K-Means seed sensitivity was non-negligible (mean ARI 0.7402, std 0.1155), so subgroup-level interpretations should be treated as robust trends rather than exact partitions (see \texttt{kmeans\_stability.csv}).
 \end{itemize}
 
 \subsection{Connection to Course Concepts}
