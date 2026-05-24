@@ -1,0 +1,2 @@
+representation,n_features,k,silhouette,calinski_harabasz,davies_bouldin
+StandardScaler_no_PCA,243,7,0.14042009171352265,38.10387987798642,1.901674943598847

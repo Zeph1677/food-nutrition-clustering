@@ -145,6 +145,7 @@ def main() -> None:
     output_clusters = data_dir / "cluster_assignments.csv"
     output_k_metrics = data_dir / "k_selection_metrics.csv"
     output_model_cmp = data_dir / "model_comparison.csv"
+    output_no_pca_baseline = data_dir / "no_pca_baseline.csv"
     output_component_sensitivity = data_dir / "pca_component_sensitivity.csv"
     output_scaler_sensitivity = data_dir / "scaler_sensitivity.csv"
     output_stability = data_dir / "kmeans_stability.csv"
@@ -292,6 +293,23 @@ def main() -> None:
     k_metrics_df.to_csv(output_k_metrics, index=False)
     best_k = int(k_metrics_df.loc[k_metrics_df["silhouette"].idxmax(), "k"])
     print(f"Selected K from maximum silhouette: {best_k}")
+
+    # Explicit baseline without PCA for report traceability.
+    km_no_pca = KMeans(n_clusters=best_k, random_state=RANDOM_STATE, n_init=20)
+    labels_no_pca = km_no_pca.fit_predict(X_scaled)
+    no_pca_metrics = evaluate_clustering(X_scaled, labels_no_pca)
+    pd.DataFrame(
+        [
+            {
+                "representation": "StandardScaler_no_PCA",
+                "n_features": int(X_scaled.shape[1]),
+                "k": int(best_k),
+                "silhouette": no_pca_metrics["silhouette"],
+                "calinski_harabasz": no_pca_metrics["calinski_harabasz"],
+                "davies_bouldin": no_pca_metrics["davies_bouldin"],
+            }
+        ]
+    ).to_csv(output_no_pca_baseline, index=False)
 
     # --- Gap Statistic K selection (Tibshirani et al., 2001) ---
     print("\n[4b/9] Computing Gap Statistic ...")

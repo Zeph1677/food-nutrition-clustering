@@ -541,7 +541,7 @@ where $x_{i,d}$ is nutrient $d$ for food $i$, $\bar{x}_d$ is global mean, and $C
 
 \subsubsection{Comparison with Alternative Clustering Methods}
 
-Beyond K-Means, I systematically evaluated three alternative algorithms to assess robustness from probabilistic, hierarchical, and density-based perspectives:
+Beyond K-Means, I systematically evaluated four alternative algorithms to assess robustness from probabilistic, hierarchical, density-based, and manifold-based perspectives:
 
 \vspace{0.2cm}
 \noindent \textbf{1. Gaussian Mixture Models (GMM):}
@@ -590,6 +590,7 @@ To evaluate robustness of modelling choices, we tested the following configurati
     \item \textbf{Variation 1 - Full Feature Space (No PCA):} K-Means with $K=7$ directly on standardized 243-dimensional features.
     \begin{itemize}
         \item Result: Silhouette = 0.1404, Calinski-Harabasz = 38.10
+        \item Traceability: exported in \texttt{no\_pca\_baseline.csv}
         \item Conclusion: PCA nearly doubles the silhouette score, confirming that dimensionality reduction is crucial for this distance-based pipeline.
     \end{itemize}
 
@@ -940,7 +941,7 @@ print(f'Adjusted Rand Index (KMeans vs GMM): {ari_kmeans_gmm:.4f}')
 
 \begin{verbatim}
 # Sensitivity analysis: PCA components needed for plateau
-components_range = [5, 10, 15, 20, 30, 50, 75]
+components_range = [5, 10, 15, 20, 30, 50]
 silhouette_vs_components = []
 
 for n_comp in components_range:
@@ -999,6 +1000,7 @@ results_df.to_csv('cluster_assignments.csv', index=False)
     \item \texttt{figure6\_correlation\_heatmap.png} -- Pearson correlation heatmap for high-variance nutrient features
     \item \texttt{cluster\_assignments.csv} -- Multi-model cluster labels per food
     \item \texttt{k\_selection\_metrics.csv} and \texttt{model\_comparison.csv} -- core quantitative diagnostics
+    \item \texttt{no\_pca\_baseline.csv} -- baseline K-Means metrics on standardized full feature space without PCA
     \item \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, and \texttt{kmeans\_stability.csv} -- robustness and reproducibility diagnostics
     \item \texttt{correlation\_top\_pairs.csv} -- strongest absolute nutrient correlations used in the matrix analysis
 \end{itemize}
@@ -1046,7 +1048,7 @@ The analysis script \texttt{analysis\_clustering.py} is substantially personal w
 \subsubsection{Core unsupervised learning logic (100\% personal)}
 \begin{itemize}
     \item Systematic K evaluation loop with silhouette scoring
-    \item PCA component sensitivity analysis (testing 7 different component counts)
+    \item PCA component sensitivity analysis (testing 6 different component counts)
     \item K-Means training with k-means++ initialization and reproducibility (random\_state)
     \item Feature importance calculation: cluster-level centroid deviations from global mean
 \end{itemize}
