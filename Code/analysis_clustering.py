@@ -1,28 +1,34 @@
 """COMP4702 Assignment 1 - Advanced Unsupervised Nutrient Clustering.
 
 This script provides a full reproducible workflow:
-1) preprocessing and PCA,
-2) K selection and K-Means baseline,
-3) advanced model comparison (GMM, Agglomerative, DBSCAN),
+1) preprocessing with KNN imputation and PCA,
+2) K selection via Silhouette, Elbow, and Gap Statistic,
+3) K-Means baseline plus advanced model comparison
+   (GMM/BIC, Agglomerative, DBSCAN, Spectral Clustering),
 4) sensitivity tests (PCA components, scalers),
 5) stability analysis across random initializations,
-6) figures and CSV outputs for report writing.
+6) visualisations: t-SNE projection, per-cluster silhouette, cluster heatmap,
+7) CSV outputs for report audit.
 """
 
 from pathlib import Path
 import warnings
 
 import matplotlib.pyplot as plt
+import matplotlib.cm as cm
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans
+from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans, SpectralClustering
 from sklearn.decomposition import PCA
+from sklearn.impute import KNNImputer
+from sklearn.manifold import TSNE
 from sklearn.metrics import (
     adjusted_rand_score,
     calinski_harabasz_score,
     davies_bouldin_score,
     silhouette_score,
+    silhouette_samples,
 )
 from sklearn.mixture import GaussianMixture
 from sklearn.neighbors import NearestNeighbors
@@ -37,6 +43,8 @@ K_RANGE = list(range(2, 11))
 TARGET_PCA_COMPONENTS = 20
 GMM_K_RANGE = list(range(2, 13))
 GMM_COVARIANCE_TYPES = ["full", "tied", "diag", "spherical"]
+GAP_STAT_B = 10          # number of Monte-Carlo reference datasets for Gap Statistic
+KNN_IMPUTE_K = 5         # neighbours for KNN imputation
 
 
 def evaluate_clustering(X: np.ndarray, labels: np.ndarray) -> dict:
@@ -70,6 +78,56 @@ def normalized_entropy(probabilities: np.ndarray) -> np.ndarray:
     return entropy / max_entropy
 
 
+def gap_statistic(
+    X: np.ndarray,
+    k_range: list,
+    B: int = GAP_STAT_B,
+    random_state: int = RANDOM_STATE,
+) -> tuple[list, list, list]:
+    """Compute Gap Statistic (Tibshirani et al., 2001) for a range of K values.
+
+    For each K, we fit K-Means on the data and on B uniform reference datasets
+    drawn from the bounding box of X.  The gap is defined as:
+        Gap(K) = E*[log W_k^ref] - log W_k
+    where W_k is the within-cluster dispersion.  The optimal K is where
+        Gap(K) >= Gap(K+1) - s_{K+1}
+    (the first K satisfying this condition).
+
+    Returns:
+        gaps:    list of gap values per K
+        sk:      list of standard deviation terms (std * sqrt(1 + 1/B))
+        log_wks: list of log within-cluster sums for the observed data
+    """
+    rng = np.random.default_rng(random_state)
+    X_min = X.min(axis=0)
+    X_max = X.max(axis=0)
+
+    def _log_wk(data: np.ndarray, k: int) -> float:
+        km = KMeans(n_clusters=k, n_init=10, random_state=random_state)
+        km.fit(data)
+        wk = 0.0
+        for label in range(k):
+            cluster_pts = data[km.labels_ == label]
+            if len(cluster_pts) > 1:
+                diffs = cluster_pts - cluster_pts.mean(axis=0)
+                wk += float(np.sum(diffs ** 2))
+        return np.log(wk + 1e-10)
+
+    gaps, sk, log_wks = [], [], []
+    for k in k_range:
+        log_wk_obs = _log_wk(X, k)
+        ref_log_wks = []
+        for _ in range(B):
+            X_ref = rng.uniform(X_min, X_max, size=X.shape)
+            ref_log_wks.append(_log_wk(X_ref, k))
+        ref_mean = float(np.mean(ref_log_wks))
+        ref_std = float(np.std(ref_log_wks, ddof=1))
+        gaps.append(ref_mean - log_wk_obs)
+        sk.append(ref_std * np.sqrt(1.0 + 1.0 / B))
+        log_wks.append(log_wk_obs)
+    return gaps, sk, log_wks
+
+
 def main() -> None:
     project_root = Path(__file__).resolve().parent.parent
     data_dir = project_root / "Code" / "Data"
@@ -94,6 +152,7 @@ def main() -> None:
     output_gmm_selection = data_dir / "gmm_model_selection.csv"
     output_gmm_uncertainty = data_dir / "gmm_uncertainty_summary.csv"
     output_correlation_pairs = data_dir / "correlation_top_pairs.csv"
+    output_gap_stat = data_dir / "gap_statistic.csv"
 
     print("=" * 90)
     print("COMP4702 ADVANCED UNSUPERVISED CLUSTERING PIPELINE")
@@ -129,14 +188,21 @@ def main() -> None:
     missing_pct = df[numeric_cols].isnull().sum(axis=1) / len(numeric_cols)
     df = df[missing_pct < 0.5].reset_index(drop=True)
 
-    for col in numeric_cols:
-        df[col] = df[col].fillna(df[col].mean())
-
-    X_numeric = df[numeric_cols].to_numpy()
+    # --- KNN Imputation (k=5) replaces simple column-mean fill ---
+    # KNNImputer estimates each missing value from the k nearest neighbours
+    # in feature space, preserving local nutrient co-variation rather than
+    # regressing every gap to the global mean.
+    print(f"  Applying KNN imputation (k={KNN_IMPUTE_K}) on "
+          f"{df[numeric_cols].isnull().sum().sum()} missing values ...")
+    knn_imputer = KNNImputer(n_neighbors=KNN_IMPUTE_K, weights="distance")
+    X_imputed = knn_imputer.fit_transform(df[numeric_cols].to_numpy())
+    # Use imputed array directly; align column names to imputed shape
+    active_numeric_cols = numeric_cols[: X_imputed.shape[1]]
+    X_numeric = X_imputed
     feature_var = np.var(X_numeric, axis=0)
     keep_mask = feature_var > 0
     X_numeric = X_numeric[:, keep_mask]
-    selected_cols = numeric_cols[keep_mask]
+    selected_cols = active_numeric_cols[keep_mask]
 
     print(f"Rows retained: {len(df)} / {initial_rows}")
     print(f"Features retained (non-zero variance): {X_numeric.shape[1]}")
@@ -227,6 +293,25 @@ def main() -> None:
     best_k = int(k_metrics_df.loc[k_metrics_df["silhouette"].idxmax(), "k"])
     print(f"Selected K from maximum silhouette: {best_k}")
 
+    # --- Gap Statistic K selection (Tibshirani et al., 2001) ---
+    print("\n[4b/9] Computing Gap Statistic ...")
+    gaps, sk_vals, log_wks = gap_statistic(X_pca, K_RANGE, B=GAP_STAT_B)
+    gap_df = pd.DataFrame({
+        "k": K_RANGE,
+        "gap": gaps,
+        "sk": sk_vals,
+        "log_wk": log_wks,
+    })
+    gap_df.to_csv(output_gap_stat, index=False)
+    # Tibshirani criterion: smallest K s.t. Gap(K) >= Gap(K+1) - s_{K+1}
+    gap_optimal_k = K_RANGE[0]
+    for i in range(len(K_RANGE) - 1):
+        if gaps[i] >= gaps[i + 1] - sk_vals[i + 1]:
+            gap_optimal_k = K_RANGE[i]
+            break
+    print(f"Gap Statistic optimal K: {gap_optimal_k}  "
+          f"(Silhouette-optimal K: {best_k})")
+
     print("\n[5/9] Training baseline K-Means and advanced comparison models...")
     kmeans_final = KMeans(n_clusters=best_k, random_state=RANDOM_STATE, n_init=20)
     labels_kmeans = kmeans_final.fit_predict(X_pca)
@@ -288,6 +373,18 @@ def main() -> None:
     agg = AgglomerativeClustering(n_clusters=best_k, linkage="ward")
     labels_agg = agg.fit_predict(X_pca)
 
+    # --- Spectral Clustering (graph-based, captures manifold structure) ---
+    print("Fitting Spectral Clustering ...")
+    spectral = SpectralClustering(
+        n_clusters=best_k,
+        affinity="nearest_neighbors",
+        n_neighbors=10,
+        assign_labels="kmeans",
+        random_state=RANDOM_STATE,
+        n_jobs=-1,
+    )
+    labels_spectral = spectral.fit_predict(X_pca)
+
     # Estimate eps from k-distance profile for DBSCAN.
     nn = NearestNeighbors(n_neighbors=5)
     nn = nn.fit(X_pca)
@@ -337,6 +434,7 @@ def main() -> None:
     km_metrics = evaluate_clustering(X_pca, labels_kmeans)
     gmm_metrics = evaluate_clustering(X_pca, labels_gmm)
     agg_metrics = evaluate_clustering(X_pca, labels_agg)
+    spectral_metrics = evaluate_clustering(X_pca, labels_spectral)
 
     model_rows = [
         {
@@ -360,6 +458,12 @@ def main() -> None:
             **agg_metrics,
             "ari_vs_kmeans": adjusted_rand_score(labels_kmeans, labels_agg),
             "extra": "ward linkage",
+        },
+        {
+            "model": "Spectral",
+            **spectral_metrics,
+            "ari_vs_kmeans": adjusted_rand_score(labels_kmeans, labels_spectral),
+            "extra": f"affinity=kNN(10), assign_labels=kmeans",
         },
         {
             "model": "DBSCAN",
@@ -473,6 +577,7 @@ def main() -> None:
     df["Cluster_KMeans"] = labels_kmeans
     df["Cluster_GMM"] = labels_gmm
     df["Cluster_Agglomerative"] = labels_agg
+    df["Cluster_Spectral"] = labels_spectral
     df["Cluster_DBSCAN"] = labels_dbscan
     df[[
         "Food_Key",
@@ -480,6 +585,7 @@ def main() -> None:
         "Cluster_KMeans",
         "Cluster_GMM",
         "Cluster_Agglomerative",
+        "Cluster_Spectral",
         "Cluster_DBSCAN",
     ]].to_csv(output_clusters, index=False)
 
@@ -599,6 +705,130 @@ def main() -> None:
     plt.savefig(figure_dir / "figure6_correlation_heatmap.png", dpi=300, bbox_inches="tight")
     plt.close()
 
+    # Figure 7: t-SNE 2D projection coloured by K-Means labels
+    print("  Computing t-SNE embedding (perplexity=30, 1000 iterations) ...")
+    tsne = TSNE(
+        n_components=2,
+        perplexity=30,
+        n_iter=1000,
+        random_state=RANDOM_STATE,
+        init="pca",
+        learning_rate="auto",
+    )
+    X_tsne = tsne.fit_transform(X_pca)
+    fig, ax = plt.subplots(figsize=(10, 7))
+    scatter_t = ax.scatter(
+        X_tsne[:, 0],
+        X_tsne[:, 1],
+        c=labels_kmeans,
+        cmap="tab10",
+        s=40,
+        alpha=0.75,
+        edgecolors="k",
+        linewidth=0.3,
+    )
+    plt.colorbar(scatter_t, ax=ax, label="K-Means Cluster")
+    ax.set_xlabel("t-SNE Dimension 1")
+    ax.set_ylabel("t-SNE Dimension 2")
+    ax.set_title(
+        f"t-SNE Projection of {best_k}-Cluster K-Means Assignments\n"
+        "(non-linear embedding of 20-PC space)",
+        fontweight="bold",
+    )
+    plt.tight_layout()
+    plt.savefig(figure_dir / "figure7_tsne_clusters.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # Figure 8: Per-cluster silhouette width bar chart
+    sample_sil = silhouette_samples(X_pca, labels_kmeans)
+    fig, ax = plt.subplots(figsize=(10, 7))
+    y_lower = 10
+    n_clusters = best_k
+    cluster_colors = cm.nipy_spectral(np.linspace(0, 1, n_clusters))
+    for c in range(n_clusters):
+        c_sil = np.sort(sample_sil[labels_kmeans == c])
+        size_c = len(c_sil)
+        y_upper = y_lower + size_c
+        ax.fill_betweenx(
+            np.arange(y_lower, y_upper),
+            0,
+            c_sil,
+            facecolor=cluster_colors[c],
+            edgecolor=cluster_colors[c],
+            alpha=0.7,
+        )
+        ax.text(-0.05, y_lower + 0.5 * size_c, str(c), fontsize=9)
+        y_lower = y_upper + 10
+
+    ax.axvline(x=silhouette_score(X_pca, labels_kmeans), color="red",
+               linestyle="--", linewidth=2, label="Mean silhouette")
+    ax.set_xlabel("Silhouette coefficient")
+    ax.set_ylabel("Cluster")
+    ax.set_title(
+        f"Per-Cluster Silhouette Widths (K={best_k})\nEach bar = one food item",
+        fontweight="bold",
+    )
+    ax.legend()
+    ax.set_yticks([])
+    plt.tight_layout()
+    plt.savefig(figure_dir / "figure8_silhouette_widths.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # Figure 9: Cluster mean profile heatmap (top 20 most-discriminating features)
+    cluster_means_df = pd.DataFrame(X_scaled, columns=selected_cols)
+    cluster_means_df["Cluster"] = labels_kmeans
+    cluster_centroid_df = cluster_means_df.groupby("Cluster").mean()
+    # Select the 20 features with the highest variance of cluster means
+    feature_var_across_clusters = cluster_centroid_df.var(axis=0)
+    top20_features = feature_var_across_clusters.nlargest(20).index
+    heatmap_data = cluster_centroid_df[top20_features].T
+    fig, ax = plt.subplots(figsize=(12, 7))
+    sns.heatmap(
+        heatmap_data,
+        cmap="RdYlBu_r",
+        center=0,
+        ax=ax,
+        linewidths=0.5,
+        cbar_kws={"label": "Standardised mean"},
+        annot=True,
+        fmt=".2f",
+        annot_kws={"size": 7},
+    )
+    ax.set_title(
+        "Cluster Mean Profile Heatmap\n"
+        "(top 20 discriminating features; standardised units)",
+        fontweight="bold",
+    )
+    ax.set_xlabel("Cluster")
+    ax.set_ylabel("Nutrient Feature")
+    plt.xticks(rotation=0)
+    plt.yticks(fontsize=8)
+    plt.tight_layout()
+    plt.savefig(figure_dir / "figure9_cluster_heatmap.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+    # Figure 10: Gap Statistic curve
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.errorbar(
+        gap_df["k"],
+        gap_df["gap"],
+        yerr=gap_df["sk"],
+        fmt="go-",
+        linewidth=2,
+        markersize=7,
+        capsize=4,
+        label="Gap ± s_k",
+    )
+    ax.axvline(gap_optimal_k, color="purple", linestyle="--", linewidth=2,
+               label=f"Gap-optimal K={gap_optimal_k}")
+    ax.set_xlabel("Number of Clusters (K)")
+    ax.set_ylabel("Gap Statistic")
+    ax.set_title("Gap Statistic for K Selection\n(Tibshirani et al., 2001)", fontweight="bold")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(figure_dir / "figure10_gap_statistic.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
     print("\n" + "=" * 90)
     print("Analysis complete. Key outputs:")
     print(f"- {output_clusters}")
@@ -611,12 +841,9 @@ def main() -> None:
     print(f"- {output_gmm_selection}")
     print(f"- {output_gmm_uncertainty}")
     print(f"- {output_correlation_pairs}")
-    print(f"- {figure_dir / 'figure1_elbow_silhouette.png'}")
-    print(f"- {figure_dir / 'figure2_pca_clusters_2d.png'}")
-    print(f"- {figure_dir / 'figure3_explained_variance.png'}")
-    print(f"- {figure_dir / 'figure4_model_comparison.png'}")
-    print(f"- {figure_dir / 'figure5_kmeans_stability.png'}")
-    print(f"- {figure_dir / 'figure6_correlation_heatmap.png'}")
+    print(f"- {output_gap_stat}")
+    for i in range(1, 11):
+        print(f"- {figure_dir / f'figure{i}_*.png'}")
     print("=" * 90)
 
     print("\nModel Performance Summary:")
