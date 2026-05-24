@@ -236,59 +236,17 @@ Spectral Clustering parameters:
     \item \textbf{Justification:} captures non-convex structure and provides a manifold-aware comparison baseline
 \end{itemize}
 
-Sample baseline code:
+Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.py}):
 \begin{verbatim}
-from sklearn.cluster import KMeans
-kmeans = KMeans(n_clusters=7, random_state=42, 
-                n_init=20, init='k-means++')
-cluster_labels = kmeans.fit_predict(X_pca_reduced)
-\end{verbatim}
-
-Sample KNN Imputation code:
-\begin{verbatim}
-from sklearn.impute import KNNImputer
-imputer = KNNImputer(n_neighbors=5, weights='distance')
-X_imputed = imputer.fit_transform(df[numeric_cols].to_numpy())
-\end{verbatim}
-
-Sample Spectral Clustering code:
-\begin{verbatim}
-from sklearn.cluster import SpectralClustering
-spectral = SpectralClustering(
-    n_clusters=7, affinity='nearest_neighbors',
-    n_neighbors=10, assign_labels='kmeans',
-    random_state=42, n_jobs=-1)
-labels_spectral = spectral.fit_predict(X_pca_reduced)
-\end{verbatim}
-
-Sample Gap Statistic code:
-\begin{verbatim}
-# For each K, compare observed log(W_k) to reference datasets
-# drawn uniformly from the feature bounding box (B=10 replicates)
-# Gap(K) = E[log W_k^ref] - log W_k
-# Optimal K: smallest K s.t. Gap(K) >= Gap(K+1) - s_{K+1}
-\end{verbatim}
-
-Sample advanced GMM code:
-\begin{verbatim}
-from sklearn.mixture import GaussianMixture
-
-best_bic = float('inf')
-best_gmm = None
-for cov in ['full', 'tied', 'diag', 'spherical']:
-    for k in range(2, 13):
-        gmm = GaussianMixture(
-            n_components=k,
-            covariance_type=cov,
-            random_state=42,
-            n_init=5,
-            max_iter=300,
-        )
-        gmm.fit(X_pca_reduced)
-        bic = gmm.bic(X_pca_reduced)
-        if bic < best_bic:
-            best_bic = bic
-            best_gmm = gmm
+# 1) preprocess: missingness filter -> KNNImputer(k=5, distance)
+# 2) scale + represent: StandardScaler -> PCA(20 PCs)
+# 3) choose K: KMeans sweep K=2..10 + silhouette + elbow + Gap(B=10)
+# 4) train/report baseline: KMeans(best K, n_init=20, seed=42)
+# 5) compare models: GMM(BIC-selected), Agglomerative, Spectral, DBSCAN
+# 6) validate robustness: component sensitivity, scaler sensitivity, seed stability
+# 7) export audit files: cluster_assignments, model_comparison,
+#    pca_component_sensitivity, scaler_sensitivity, kmeans_stability,
+#    no_pca_baseline, gap_statistic, correlation_top_pairs
 \end{verbatim}
 
 \subsection{Training and Validation Strategy}
@@ -795,198 +753,64 @@ One thing I genuinely hadn't expected: the lecturer mentioned in class that eval
 
 \subsection{Data Preprocessing and Clustering Pipeline}
 
-The complete implementation is available in: \texttt{analysis\_clustering.py}
+The complete implementation is available in \texttt{analysis\_clustering.py}.
 
-\subsubsection{Core K-Means Implementation}
+\subsubsection{Core Training and Selection Logic}
 
-\begin{verbatim}
-# 1. STANDARDIZATION: Normalize features to unit variance
-from sklearn.preprocessing import StandardScaler
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X_numeric)
-# Verify: mean(X_scaled) ~ 0, std(X_scaled) ~ 1
-
-# 2. PCA: Dimensionality reduction
-from sklearn.decomposition import PCA
-pca = PCA(n_components=243)
-X_pca = pca.fit_transform(X_scaled)
-# Retain first 20 components (67.41% variance)
-X_pca_reduced = X_pca[:, :20]
-cumulative_var = np.cumsum(pca.explained_variance_ratio_)
-
-# 3. K-MEANS CLUSTERING: Core algorithm
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score, calinski_harabasz_score
-
-# Systematic K evaluation
-silhouette_scores = []
-inertias = []
-K_range = range(2, 11)
-
-for k in K_range:
-    kmeans = KMeans(n_clusters=k, init='k-means++', 
-                    n_init=20, random_state=42, max_iter=300)
-    labels = kmeans.fit_predict(X_pca_reduced)
-    
-    sil = silhouette_score(X_pca_reduced, labels)
-    inertia = kmeans.inertia_
-    silhouette_scores.append(sil)
-    inertias.append(inertia)
-    print(f'K={k}: Silhouette={sil:.4f}, Inertia={inertia:.1f}')
-
-# Select optimal K based on maximum silhouette
-optimal_k = K_range[np.argmax(silhouette_scores)]
-
-# 4. FINAL MODEL: Train with optimal K
-kmeans_final = KMeans(n_clusters=optimal_k, init='k-means++', 
-                      n_init=20, random_state=42)
-cluster_labels = kmeans_final.fit_predict(X_pca_reduced)
-
-# 5. EVALUATION METRICS
-from sklearn.metrics import calinski_harabasz_score
-sil_final = silhouette_score(X_pca_reduced, cluster_labels)
-ch_final = calinski_harabasz_score(X_pca_reduced, cluster_labels)
-print(f'Final K={optimal_k}: Silhouette={sil_final:.4f}, ' + 
-      f'Calinski-Harabasz={ch_final:.2f}')
-\end{verbatim}
-
-\subsubsection{Feature Importance Analysis}
+This appendix keeps code at workflow level for readability.
 
 \begin{verbatim}
-# Compute cluster-level feature statistics
-cluster_centers_original = scaler.inverse_transform(
-    pca.inverse_transform(kmeans_final.cluster_centers_)
+# preprocess
+X_imputed = KNNImputer(n_neighbors=5, weights='distance').fit_transform(X_raw)
+X_scaled = StandardScaler().fit_transform(X_imputed)
+X_pca = PCA().fit_transform(X_scaled)[:, :20]
+
+# K selection + baseline
+for k in range(2, 11):
+    km_k = KMeans(n_clusters=k, n_init=20, random_state=42)
+    labels_k = km_k.fit_predict(X_pca)
+    record_k_metrics(k, labels_k)   # inertia, silhouette, CH, DB
+best_k = argmax_silhouette()
+km_final = KMeans(n_clusters=best_k, n_init=20, random_state=42)
+labels_kmeans = km_final.fit_predict(X_pca)
+
+# advanced comparisons
+labels_gmm = fit_gmm_with_bic_search(
+    X_pca, k_range=2..12, cov_types=[full, tied, diag, spherical]
 )
-
-# Feature importance: cluster centroid vs global mean
-feature_importance = np.abs(
-    cluster_centers_original - X_numeric.mean(axis=0)
+agg = AgglomerativeClustering(n_clusters=best_k, linkage='ward')
+labels_agg = agg.fit_predict(X_pca)
+spectral = SpectralClustering(
+    n_clusters=best_k, affinity='nearest_neighbors', n_neighbors=10,
+    assign_labels='kmeans', random_state=42
 )
+labels_spectral = spectral.fit_predict(X_pca)
+labels_dbscan = fit_dbscan_from_k_distance_profile(X_pca, min_samples=5)
 
-# Identify top distinguishing features per cluster
-for k in range(optimal_k):
-    top_features = np.argsort(feature_importance[k])[-5:]
-    print(f'Cluster {k} top 5 nutrients: {top_features}')
-    
-# Export for visualization
-importance_df = pd.DataFrame(
-    feature_importance, 
-    index=[f'Cluster {i}' for i in range(optimal_k)]
-)
+# robustness checks
+run_pca_component_sensitivity([5, 10, 15, 20, 30, 50])
+run_scaler_sensitivity([StandardScaler, MinMaxScaler, RobustScaler])
+run_seed_stability(seed_range=0..29)
 \end{verbatim}
 
-\subsubsection{Alternative Methods: GMM and DBSCAN}
+\subsubsection{Export and Reproducibility Outputs}
 
 \begin{verbatim}
-# GAUSSIAN MIXTURE MODELS
-from sklearn.mixture import GaussianMixture
-gmm_rows = []
-best_bic = float('inf')
-best_gmm = None
+# core outputs used in report tables/claims
+write_csv('k_selection_metrics.csv', k_metrics)
+write_csv('model_comparison.csv', model_comparison)
+write_csv('cluster_assignments.csv', multi_model_labels)
+write_csv('no_pca_baseline.csv', no_pca_metrics)
 
-for cov in ['full', 'tied', 'diag', 'spherical']:
-    for k in range(2, 13):
-        gmm = GaussianMixture(
-            n_components=k,
-            covariance_type=cov,
-            random_state=42,
-            n_init=5,
-            max_iter=300,
-        )
-        labels = gmm.fit_predict(X_pca_reduced)
-        bic = gmm.bic(X_pca_reduced)
-        gmm_rows.append((cov, k, bic, silhouette_score(X_pca_reduced, labels)))
-        if bic < best_bic:
-            best_bic = bic
-            best_gmm = gmm
-            gmm_labels = labels
-
-gmm_sil = silhouette_score(X_pca_reduced, gmm_labels)
-gmm_proba = best_gmm.predict_proba(X_pca_reduced)
-gmm_max_prob = gmm_proba.max(axis=1)
-print(best_gmm.covariance_type, best_gmm.n_components, gmm_sil)
-print(gmm_max_prob.mean())
-
-# DBSCAN: Density-based clustering
-from sklearn.neighbors import NearestNeighbors
-from sklearn.cluster import DBSCAN
-
-# Estimate eps parameter from the k-distance profile
-neighbors = NearestNeighbors(n_neighbors=5)
-distances = neighbors.fit(X_pca_reduced).kneighbors(X_pca_reduced)[0]
-distances_sorted = np.sort(distances[:, -1])
-# Evaluate several percentile-based eps candidates
-eps_candidates = [np.percentile(distances_sorted, q) for q in [70, 75, 80, 85, 90]]
-
-dbscan = DBSCAN(eps=eps_candidates[3], min_samples=5)
-dbscan_labels = dbscan.fit_predict(X_pca_reduced)
-n_clusters_dbscan = len(set(dbscan_labels)) - (1 if -1 in dbscan_labels else 0)
-n_noise = list(dbscan_labels).count(-1)
-
-print(f'DBSCAN clusters: {n_clusters_dbscan}, noise points: {n_noise}')
-if n_clusters_dbscan > 1:
-    # Evaluate only on clustered points (ignore noise)
-    mask = dbscan_labels != -1
-    dbscan_sil = silhouette_score(X_pca_reduced[mask], dbscan_labels[mask])
-    print(f'DBSCAN Silhouette (on clusters): {dbscan_sil:.4f}')
-
-# ALGORITHM COMPARISON: Adjusted Rand Index
-from sklearn.metrics import adjusted_rand_score
-ari_kmeans_gmm = adjusted_rand_score(cluster_labels, gmm_labels)
-print(f'Adjusted Rand Index (KMeans vs GMM): {ari_kmeans_gmm:.4f}')
-# Range [0,1]: higher = more agreement
-\end{verbatim}
-
-\subsubsection{Robustness Testing}
-
-\begin{verbatim}
-# Sensitivity analysis: PCA components needed for plateau
-components_range = [5, 10, 15, 20, 30, 50]
-silhouette_vs_components = []
-
-for n_comp in components_range:
-    X_pca_test = X_pca[:, :n_comp]
-    kmeans_test = KMeans(n_clusters=optimal_k, init='k-means++', 
-                         n_init=20, random_state=42)
-    labels_test = kmeans_test.fit_predict(X_pca_test)
-    sil_test = silhouette_score(X_pca_test, labels_test)
-    silhouette_vs_components.append(sil_test)
-    print(f'{n_comp} PCs ({cumulative_var[n_comp-1]:.1\%} var): ' + 
-          f'Silhouette={sil_test:.4f}')
-
-# Scaling method comparison
-scalers = {
-    'StandardScaler': StandardScaler(),
-    'MinMaxScaler': MinMaxScaler(),
-    'RobustScaler': RobustScaler()
-}
-
-scaling_results = {}
-for name, scaler_obj in scalers.items():
-    X_scaled_alt = scaler_obj.fit_transform(X_numeric)
-    X_pca_alt = pca.fit_transform(X_scaled_alt)[:, :20]
-    kmeans_alt = KMeans(n_clusters=optimal_k, random_state=42, n_init=20)
-    labels_alt = kmeans_alt.fit_predict(X_pca_alt)
-    sil_alt = silhouette_score(X_pca_alt, labels_alt)
-    scaling_results[name] = sil_alt
-    print(f'{name}: Silhouette={sil_alt:.4f}')
-\end{verbatim}
-
-\subsubsection{Export and Reproducibility}
-
-\begin{verbatim}
-# Save cluster assignments for audit trail
-results_df = pd.DataFrame({
-    'Food_Key': X_original['Food_Key'],
-    'Classification': X_original['Classification'],
-    'Cluster_KMeans': cluster_labels,
-    'Cluster_GMM': gmm_labels,
-    'Cluster_Agglomerative': agg_labels,
-    'Cluster_Spectral': labels_spectral,
-    'Cluster_DBSCAN': dbscan_labels,
-})
-
-results_df.to_csv('cluster_assignments.csv', index=False)
+# robustness and diagnostics outputs
+write_csv('pca_component_sensitivity.csv', component_sensitivity)
+write_csv('scaler_sensitivity.csv', scaler_sensitivity)
+write_csv('kmeans_stability.csv', seed_stability)
+write_csv('gap_statistic.csv', gap_results)
+write_csv('gmm_model_selection.csv', gmm_grid_search)
+write_csv('gmm_uncertainty_summary.csv', gmm_uncertainty)
+write_csv('correlation_top_pairs.csv', strongest_correlations)
+write_csv('cluster_top_features.csv', cluster_feature_profiles)
 \end{verbatim}
 
 \subsection{Generated Outputs}
