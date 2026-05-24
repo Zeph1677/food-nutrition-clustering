@@ -856,6 +856,7 @@ def main() -> None:
     print(f"- {output_clusters}")
     print(f"- {output_k_metrics}")
     print(f"- {output_model_cmp}")
+    print(f"- {output_no_pca_baseline}")
     print(f"- {output_component_sensitivity}")
     print(f"- {output_scaler_sensitivity}")
     print(f"- {output_stability}")
