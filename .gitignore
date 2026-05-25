@@ -23,6 +23,12 @@ TestResults.xml
 
 SubmitFile/*
 !SubmitFile/49109706_JiangHaoyun_Assignment1.tex
+!SubmitFile/Personal Reflection/
+SubmitFile/Personal Reflection/*
+!SubmitFile/Personal Reflection/PR.tex
+!SubmitFile/Personal Reflection/GPT*
+!SubmitFile/Personal Reflection/*.md
+
 
 AssFile/Edstem_quote.md
 /LecTranscript/*
