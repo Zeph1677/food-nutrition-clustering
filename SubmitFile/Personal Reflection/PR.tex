@@ -38,14 +38,13 @@ PCA also proved far more important than I had expected. Initially, I viewed PCA 
 For missing data, I first tried simple mean imputation, then switched to distance-weighted KNN imputation because it better preserved local nutritional structure. The approach is not particularly elegant, but it performed better in practice. In the end, I spent more time debugging preprocessing than on any other part of the project, which I had not anticipated at the beginning.
 
 \subsubsection{A Silhouette of 0.24 Isn't Actually Bad}
-
 When I first obtained a silhouette score of 0.2521, my immediate reaction was that I might have made a mistake. Many online examples report values around 0.6 or higher, so I initially considered trying to push the score further upward.
 
 However, after comparing K-Means, GMM, Agglomerative Clustering, and DBSCAN, and examining the scatter plots, I began to think this relatively low score may simply reflect the intrinsic structure of the data. Nutritional profiles are not like clean, textbook-style separable datasets; they are more continuous and gradient-like. For instance, there is no sharp boundary between high-protein and high-carbohydrate foods; the transition is more spectral.
 
 This was an important conceptual shift for me. I had previously treated the silhouette score as if it were a pass/fail threshold, assuming values below 0.5 indicated a poor result. After reviewing both visualizations and numerical outputs, I realized that this interpretation was too simplistic. If the true structure is inherently overlapping, a score around 0.24 can still be reasonable.
 
-I also initially misinterpreted DBSCAN's score. Its value of 0.4222 looked clearly higher, but I later realized this was computed only on non-noise points, so it is not directly comparable to scores from methods that label all points. This is an easy comparison trap to fall into.
+I also initially misinterpreted DBSCAN’s score. Its value of 0.4222 looked clearly higher, but I later realized this was computed only on non-noise points, so it is not directly comparable to scores from methods that label all points. This is an easy comparison trap to fall into.
 
 \subsubsection{GMM vs. K-Means: What the Lecture Actually Means in Practice}
 
