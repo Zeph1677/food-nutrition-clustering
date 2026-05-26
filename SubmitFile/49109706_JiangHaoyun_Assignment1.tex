@@ -56,8 +56,8 @@ To make the analytical scope explicit, the report is organized around the follow
     \item How many clusters ($K$) are supported by internal validation evidence, and does this choice remain robust across different algorithms?
     \item Does PCA improve clustering quality compared with clustering in the full feature space, and what is the bias-variance trade-off?
     \item What nutritional structure is revealed by the final clusters, which features drive separation, and what are the practical limitations of that structure?
-    \item How do alternative clustering methods (GMM, DBSCAN, Hierarchical, Spectral) compare to K-Means in terms of cluster quality, interpretability, and robustness?
-    \item Can the Gap Statistic provide a more principled K selection than Silhouette alone, and do the two criteria agree?
+    \item Under a pre-defined comparison protocol, how do alternative methods (GMM, DBSCAN, Hierarchical, Spectral) differ from K-Means in quality and agreement?
+    \item If Gap Statistic and Silhouette disagree on $K$, what decision rule should separate macro-structure evidence from fine-grained reporting needs?
 \end{enumerate}
 
 \subsection{Assignment Objectives}
@@ -137,11 +137,12 @@ For this analysis, I used a \textbf{multi-track unsupervised design} with three 
     
     \item[Decisions:] 
     \begin{itemize}
-        \item Retained K-Means as the main decision model because hard assignment and centroid interpretation are useful for this dataset
-        \item Upgraded GMM from a fixed-parameter comparison model to a BIC-selected probabilistic model, so extra complexity is justified by evidence rather than aesthetics
-        \item Used Silhouette Score as the primary criterion for K-Means model selection, with Elbow method as supporting evidence
-        \item Retained 20 PCA components explaining $67.41\%$ variance as a balance between dimensionality reduction, compactness, and interpretability
-        \item Used random seed 42 for reproducibility
+        \item \textbf{Row quality rule:} Exclude rows with $\geq 50\%$ missing nutrients so each retained food has at least half of dimensions observed, reducing unstable neighbour distances during KNN imputation.
+        \item \textbf{KNN imputation ($k=5$, distance-weighted):} Compromise between neighbourhood fidelity (small $k$) and variance reduction (large $k$); preserve local nutrient co-variation rather than regressing all gaps to global mean.
+        \item \textbf{PCA dimensionality:} Set to smallest component count exceeding roughly two-thirds variance; this operational rule selected 20 PCs (67.41\% cumulative).
+        \item \textbf{K-Means criterion:} Use Silhouette for primary K selection; retain Gap Statistic as separate parsimony test of whether additional clusters exceed uniform-noise baseline.
+        \item \textbf{Model selection:} K-Means chosen for final reporting (hard assignment, interpretable centroids); GMM upgraded to BIC-selected model so extra complexity is evidence-justified.
+        \item \textbf{Reproducibility:} All K-Means runs use random seed 42 and $n\_init=20$ (multiple restarts); DBSCAN uses density-based ($\epsilon$) selection, not silhouette optimization.
     \end{itemize}
 \end{description}
 
@@ -168,7 +169,8 @@ Key steps of data preprocessing:
 \begin{enumerate}
     \item \textbf{Missing Value Handling:} 
     \begin{itemize}
-        \item Identified rows with high missingness and excluded unreliable records
+        \item Applied an explicit row-quality rule: remove foods with missing fraction $\geq 0.5$ (code rule: \texttt{missing\_pct < 0.5})
+        \item Rationale: this guarantees each retained row has at least half of nutrient dimensions observed before neighbour-based imputation, improving distance reliability
         \item Retained 497 foods for clustering analysis
            \item Remaining missing values imputed using \textbf{KNN Imputation} ($k=5$, distance-weighted): each missing entry is estimated from the 5 nearest neighbours in feature space, weighted by inverse distance. This preserves local nutrient co-variation better than column-mean fill, which regresses every gap toward the global mean regardless of the food's overall nutrient profile.
            \item Justification: KNNImputer is scale-sensitive, so it was applied after numeric conversion but before standardisation; the scaler is then re-fitted on the fully imputed matrix.
@@ -236,6 +238,15 @@ Spectral Clustering parameters:
     \item \textbf{Justification:} captures non-convex structure and provides a manifold-aware comparison baseline
 \end{itemize}
 
+DBSCAN parameterization protocol:
+\begin{itemize}
+    \item \textbf{k-distance basis:} compute 5-nearest-neighbour distances in the same 20-PC space and sort them
+    \item \textbf{Candidate set:} extract $\epsilon$ values from empirical percentiles 70, 75, 80, and 85 of the sorted 5-distance profile
+    \item \textbf{Selection rule:} evaluate each $\epsilon$ candidate by checking cluster count and noise ratio; select the candidate that produces 2--5 clusters with noise ratio $< 20\%$ and non-degenerate cluster sizes (code: select highest non-degenerate solution). Rationale: DBSCAN cluster count is density-driven, not silhouette-driven, so this avoids circular metric re-use.
+    \item \textbf{Outcome:} This process selected $\epsilon = 7.8445$ (85th percentile of 5-distances), yielding 2 clusters + 11.07\% noise
+    \item \textbf{Purpose:} make ``auto-selected'' $\epsilon$ fully auditable; separate parameter selection (density-based) from result evaluation (allows silhouette reporting)
+\end{itemize}
+
 Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.py}):
 \begin{verbatim}
 # 1) preprocess: missingness filter -> KNNImputer(k=5, distance)
@@ -273,20 +284,25 @@ Two complementary approaches were used to determine the number of clusters:
     \end{itemize}
 \end{description}
 
-\textbf{Decision:} Selected $K=7$ from the maximum silhouette criterion, while explicitly acknowledging that $K=6$ (silhouette 0.2391) is a close alternative.
+\textbf{Decision framework:} The two criteria reveal different aspects of nutrient structure.
+\begin{itemize}
+    \item \textbf{Macro-structure evidence (Gap Statistic):} $K=2$ indicates that the minimum non-random partition exists---i.e., nutrients form at least two distinguishable groups relative to uniform noise. This coarse view is valuable as a baseline.
+    \item \textbf{Fine-grained structure (Silhouette):} $K=7$ (silhouette 0.2521) provides practical granularity for downstream interpretation, with foods grouped into 7 subclasses that exhibit moderate internal similarity and acceptable separation.
+\end{itemize}
+This report focuses on $K=7$ for all downstream profiling, while noting that $K=2$ represents a valid upper-level hierarchy within the same dataset. (Detailed $K=2$ analysis is deferred to future work.)
 
 \textbf{Gap Statistic (Principled criterion):} The Gap Statistic (Tibshirani et al., 2001) compares within-cluster dispersion $W_k$ against $B=10$ Monte Carlo reference datasets drawn uniformly from the feature bounding box:
     \begin{equation}
     \text{Gap}(K) = \frac{1}{B}\sum_{b=1}^{B} \log W_k^{(b)} - \log W_k
     \end{equation}
-    The optimal $K$ satisfies $\text{Gap}(K) \geq \text{Gap}(K+1) - s_{K+1}$, where $s_{K+1}$ is a standard-deviation correction term. This criterion yielded $K=2$ as the structurally simplest partition, while the Silhouette-maximum indicated $K=7$. The disagreement is itself informative: Silhouette rewards fine-grained separation within the 20-PC space, while the Gap Statistic tests whether the observed dispersion exceeds what would arise by chance in a uniform space. Both criteria are reported and compared in Figure~\ref{fig:gap}.
+    The optimal $K$ satisfies $\text{Gap}(K) \geq \text{Gap}(K+1) - s_{K+1}$, where $s_{K+1}$ is a standard-deviation correction term. This criterion yielded $K=2$ as the structurally simplest partition, while the Silhouette-maximum indicated $K=7$. I interpret this as criterion complementarity, not contradiction: Silhouette rewards local compactness/separation, while Gap tests whether extra clusters are justified against a null reference distribution. Both criteria are retained explicitly and compared in Figure~\ref{fig:gap}.
 
 \subsubsection{Validation Metrics}
 
 \begin{itemize}
     \item \textbf{Silhouette Score:} 0.2521, indicating moderate but non-trivial structure in nutrient space.
-    \item \textbf{Calinski-Harabasz Index:} 68.82, indicating reasonable between-cluster separation.
-    \item \textbf{Davies-Bouldin Index:} 1.3249, giving an additional compactness/separation perspective.
+    \item \textbf{Calinski-Harabasz Index:} 68.82, indicating reasonable between-cluster separation (higher is better; typical range 50--100 for 7 clusters on 20-D data).
+    \item \textbf{Davies-Bouldin Index:} 1.3249. Lower values indicate tighter clusters; DB $< 1.5$ is generally acceptable, and values $< 2$ indicate well-separated clusters. This value suggests moderate partition quality consistent with silhouette evidence.
 \end{itemize}
 
 \subsubsection{Reproducibility Protocol}
@@ -522,10 +538,11 @@ Beyond K-Means, I systematically evaluated four alternative algorithms to assess
 \vspace{0.2cm}
 \noindent \textbf{3. DBSCAN (density-based):}
 \begin{itemize}
-    \item Parameterized with auto-selected $\epsilon=7.8445$, $\text{minPts}=5$
+    \item Parameterized via k-distance profile: 5-NN distances scanned at percentiles 70/75/80/85; selected 85th percentile estimate ($\epsilon=7.8445$) based on cluster count and noise ratio (not silhouette optimization)
     \item Result: 2 dense clusters + 11.07\% noise points
-    \item Inlier silhouette: 0.4222 (on non-noise points only); ARI vs K-Means: 0.0631
-    \item Interpretation: DBSCAN provides a complementary density-based view. The low ARI confirms it is not recovering the same structure as K-Means; instead it identifies a few very dense cores surrounded by outliers.
+    \item Inlier silhouette: 0.4222 (on non-noise points only; not directly comparable to full-partition methods)
+    \item ARI vs K-Means: 0.0631
+    \item Interpretation: DBSCAN identifies a few very dense data cores separated by noise/outliers, which is structurally different from K-Means' complete partition. The low ARI confirms it is not recovering the same grouping structure. Importantly, its silhouette is computed only on inlier points, so it is not a fair comparison on the same evaluation set.
 \end{itemize}
 
 \vspace{0.2cm}
@@ -564,7 +581,7 @@ To evaluate robustness of modelling choices, we tested the following configurati
         \item StandardScaler: silhouette = 0.2521
         \item MinMaxScaler: silhouette = 0.2412
         \item RobustScaler: silhouette = 0.7098
-        \item Interpretation: the RobustScaler jump is likely a representation artefact from aggressive outlier compression. Because this value is far outside the pattern of the multi-model evidence and reduced cross-model comparability, StandardScaler was retained as the conservative and reproducible baseline (see \texttt{scaler\_sensitivity.csv} and \texttt{model\_comparison.csv}).
+        \item Interpretation: the RobustScaler jump is treated as a geometric artefact, not automatic evidence of better clustering. The value is extreme relative to all other model/representation results (roughly 0.15--0.42 across methods and settings), and likely reflects heavy IQR compression that exaggerates compactness in transformed space. To keep cross-model comparability and avoid overfitting one metric, StandardScaler was retained as the conservative baseline (see \texttt{scaler\_sensitivity.csv} and \texttt{model\_comparison.csv}).
     \end{itemize}
 
     \item \textbf{Variation 4 - PCA component sensitivity:}
@@ -646,6 +663,7 @@ To avoid over-claiming, the following validity checks are emphasized:
 
 \begin{itemize}
     \item \textbf{Internal validity only:} evaluation used internal clustering indices (Silhouette, Calinski-Harabasz) without external labels, so conclusions are structural rather than predictive.
+    \item \textbf{No external ground-truth labels:} this AFCD extract contains numeric classification codes but not a validated semantic label set suitable for supervised external metrics (e.g., NMI/purity). Cluster meaning is therefore argued from convergence across internal diagnostics and cross-model agreement.
     \item \textbf{Model sensitivity:} $K=6$ and $K=10$ both produce relatively high silhouette values in this sweep, so cluster granularity remains partly analyst-dependent.
     \item \textbf{Criterion dependence:} K-Means was selected by silhouette, whereas GMM was selected by BIC. The fact that both routes still support similar medium-strength structure is more convincing than relying on one metric alone.
     \item \textbf{Small-cluster caution:} the smallest cluster has 1.01\% support (5/497 foods), so very small groups may be sensitive to preprocessing choices and should be interpreted as hypotheses rather than fixed categories.
@@ -824,9 +842,12 @@ write_csv('cluster_top_features.csv', cluster_feature_profiles)
     \item \texttt{figure6\_correlation\_heatmap.png} -- Pearson correlation heatmap for high-variance nutrient features
     \item \texttt{cluster\_assignments.csv} -- Multi-model cluster labels per food
     \item \texttt{k\_selection\_metrics.csv} and \texttt{model\_comparison.csv} -- core quantitative diagnostics
+    \item \texttt{gap\_statistic.csv} -- Gap Statistic values and uncertainty terms ($s_k$) for K-selection audit
     \item \texttt{no\_pca\_baseline.csv} -- baseline K-Means metrics on standardized full feature space without PCA
     \item \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, and \texttt{kmeans\_stability.csv} -- robustness and reproducibility diagnostics
     \item \texttt{correlation\_top\_pairs.csv} -- strongest absolute nutrient correlations used in the matrix analysis
+    \item Core audit copies are included in submission folder \texttt{SubmitFile/Evidence/}.
+    \item Included audit files: \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, and \texttt{gap\_statistic.csv}.
 \end{itemize}
 
 \section{References}
