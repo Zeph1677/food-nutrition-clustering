@@ -51,23 +51,11 @@ This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Pro
 
 To make the analytical scope explicit, the report is organized around the following research questions:
 
-\begin{enumerate}
-    \item What is an appropriate unsupervised pipeline for sparse, high-dimensional nutrient data, and what preprocessing choices are critical?
-    \item How many clusters ($K$) are supported by internal validation evidence, and does this choice remain robust across different algorithms?
-    \item Does PCA improve clustering quality compared with clustering in the full feature space, and what is the bias-variance trade-off?
-    \item What nutritional structure is revealed by the final clusters, which features drive separation, and what are the practical limitations of that structure?
-    \item Under a pre-defined comparison protocol, how do alternative methods (GMM, DBSCAN, Hierarchical, Spectral) differ from K-Means in quality and agreement?
-    \item If Gap Statistic and Silhouette disagree on $K$, what decision rule should separate macro-structure evidence from fine-grained reporting needs?
-\end{enumerate}
+This report asks six connected questions: what unsupervised pipeline is appropriate for sparse, high-dimensional nutrient data and which preprocessing decisions are critical; how many clusters ($K$) are supported by internal validation and whether that choice is robust across algorithms; whether PCA improves clustering quality relative to the full feature space and how that reflects a bias-variance trade-off; what nutritional structure is revealed by the final clusters and which features drive separation under practical limitations; how alternative methods (GMM, DBSCAN, Hierarchical, Spectral) differ from K-Means under a fixed comparison protocol; and, when Gap Statistic and Silhouette disagree on $K$, what decision rule should separate macro-structure evidence from fine-grained reporting needs.
 
 \subsection{Assignment Objectives}
 
-\begin{itemize}
-    \item Apply unsupervised learning techniques (K-Means clustering) to analyze functional groups within the nutrient profile dataset
-    \item Document methodology, implementation, and analytical decisions clearly
-    \item Provide in-depth analysis connecting results to machine learning theory
-    \item Reflect on learning outcomes and course concepts
-\end{itemize}
+The assignment objectives are to apply unsupervised learning techniques (centered on K-Means clustering) to identify functional groupings in nutrient profiles, to document methodology, implementation, and analytical decisions transparently, to provide in-depth interpretation linked to machine learning theory, and to reflect critically on learning outcomes and course concepts.
 
 \subsection{Report Roadmap}
 
@@ -80,71 +68,41 @@ The report first defines the methodology and assumptions, then documents preproc
 
 For this analysis, I used a \textbf{multi-track unsupervised design} with three upgrades over a standard K-Means baseline: (1) distance-weighted KNN Imputation for missing values instead of mean fill, (2) the Gap Statistic as an additional principled K-selection criterion, and (3) a five-way model comparison that includes Spectral Clustering alongside GMM, Agglomerative, and DBSCAN. This is more rigorous than running a single clustering method because it tests different assumptions about cluster geometry, density, and manifold structure on the same data.
 
-\begin{itemize}
-    \item \textbf{Method 1 - K-Means Clustering:} K-Means is an iterative partition-based clustering algorithm that minimizes within-cluster variance. The algorithm solves the optimization problem:
-    \begin{equation}
-    \min_C \sum_{k=1}^{K} \sum_{\mathbf{x}_i \in C_k} \left\|\mathbf{x}_i - \boldsymbol{\mu}_k\right\|^2
-    \end{equation}
-    where $C_k$ is cluster $k$, $\boldsymbol{\mu}_k$ is the centroid of cluster $k$, and $\|\cdot\|$ denotes Euclidean distance. K-Means is appropriate for this dataset because:
-    \begin{enumerate}
-        \item It effectively partitions high-dimensional numerical data with computational efficiency $O(n \cdot k \cdot d \cdot t)$ where $t$ is iterations
-        \item It reveals natural groupings of foods based on their nutrient profiles with interpretable cluster centers
-        \item It scales well to hundreds of samples with 243 active features when combined with dimensionality reduction
-        \item The hard assignment (each point to one cluster) aligns with food classification tasks
-    \end{enumerate}
-    
-    \item \textbf{Method 2 - PCA (Dimensionality Reduction):} Principal Component Analysis was used to reduce the 243-dimensional active feature space while preserving variance. PCA solves:
-    \begin{equation}
-    \max_{\mathbf{W}} \text{tr}\left(\mathbf{W}^T \mathbf{X}^T \mathbf{X} \mathbf{W}\right) \quad \text{subject to} \quad \mathbf{W}^T \mathbf{W} = \mathbf{I}
-    \end{equation}
-    This addresses the curse of dimensionality: in high-dimensional spaces, Euclidean distance becomes less discriminative, and volume grows exponentially. By projecting onto the first 20 principal components (67.41\% variance), I suppress noise while preserving the dominant global structure needed by distance-based clustering.
+\textbf{Method 1 - K-Means Clustering:} K-Means is an iterative partition-based clustering algorithm that minimizes within-cluster variance. The algorithm solves the optimization problem:
+\begin{equation}
+\min_C \sum_{k=1}^{K} \sum_{\mathbf{x}_i \in C_k} \left\|\mathbf{x}_i - \boldsymbol{\mu}_k\right\|^2
+\end{equation}
+where $C_k$ is cluster $k$, $\boldsymbol{\mu}_k$ is the centroid of cluster $k$, and $\|\cdot\|$ denotes Euclidean distance. K-Means is appropriate for this dataset because it efficiently partitions high-dimensional numerical data with complexity $O(n \cdot k \cdot d \cdot t)$ (where $t$ is the number of iterations), reveals natural food groupings with interpretable centroids, scales well to hundreds of samples with 243 active features when paired with dimensionality reduction, and provides hard assignment that aligns with food classification tasks.
 
-    \item \textbf{Method 3 - Gaussian Mixture Modelling (Advanced model):} GMM models the data as a weighted sum of Gaussian components,
-    \begin{equation}
-    p(\mathbf{x}) = \sum_{k=1}^{K} \pi_k \; \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)
-    \end{equation}
-    where $\pi_k$ are mixture weights and $\boldsymbol{\Sigma}_k$ allows each component to have its own covariance structure. This is more expressive than K-Means because it can represent anisotropic clusters and soft assignments. Instead of fixing $K$ in advance, I selected the GMM using the Bayesian Information Criterion (BIC),
-    \begin{equation}
-    \text{BIC} = -2\log \hat{L} + p \log n
-    \end{equation}
-    which penalizes overly complex models. This gives a principled way to test whether a richer model actually earns its additional flexibility.
-    
-    \item \textbf{Method 4 - Spectral Clustering (graph-based):} Spectral Clustering constructs an affinity graph over data points and clusters the graph's spectral embedding rather than the original feature space. Given affinity matrix $\mathbf{W}$, it solves:
-    \begin{equation}
-    \min_{\mathbf{H}} \mathrm{tr}\!\left(\mathbf{H}^T \mathbf{L} \mathbf{H}\right) \quad \text{subject to} \quad \mathbf{H}^T \mathbf{H} = \mathbf{I}
-    \end{equation}
-    where $\mathbf{L}_{\mathrm{sym}} = \mathbf{I} - \mathbf{D}^{-1/2}\mathbf{W}\mathbf{D}^{-1/2}$ is the normalized graph Laplacian and $\mathbf{H}$ contains the leading eigenvectors. Assignment is then performed by K-Means on the spectral embedding. Unlike K-Means, Spectral Clustering can detect non-convex manifold structure. Used $k$NN affinity with 10 neighbours.
-    
-    \item \textbf{Alternative Methods:} To validate robustness from further perspectives:
-    \begin{itemize}
-        \item \textbf{DBSCAN:} Density-based clustering; discovers clusters of arbitrary shape, resistant to outliers, does not require specifying K a priori. Uses parameters: $\epsilon$ (neighbourhood radius) and $\text{minPts}$ (minimum neighbours).
-        \item \textbf{Hierarchical Clustering:} Builds dendrograms via agglomerative merging (Ward linkage); provides multi-scale view of cluster structure.
-    \end{itemize}
-\end{itemize}
+\textbf{Method 2 - PCA (Dimensionality Reduction):} Principal Component Analysis was used to reduce the 243-dimensional active feature space while preserving variance. PCA solves:
+\begin{equation}
+\max_{\mathbf{W}} \text{tr}\left(\mathbf{W}^T \mathbf{X}^T \mathbf{X} \mathbf{W}\right) \quad \text{subject to} \quad \mathbf{W}^T \mathbf{W} = \mathbf{I}
+\end{equation}
+This addresses the curse of dimensionality: in high-dimensional spaces, Euclidean distance becomes less discriminative and volume grows exponentially. By projecting onto the first 20 principal components (67.41\% variance), the pipeline suppresses noise while retaining the dominant global structure needed by distance-based clustering.
+
+\textbf{Method 3 - Gaussian Mixture Modelling (Advanced model):} GMM models data as a weighted sum of Gaussian components,
+\begin{equation}
+p(\mathbf{x}) = \sum_{k=1}^{K} \pi_k \; \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)
+\end{equation}
+where $\pi_k$ are mixture weights and $\boldsymbol{\Sigma}_k$ allows component-specific covariance structure. This is more expressive than K-Means because it supports anisotropic clusters and soft assignments. Instead of fixing $K$ in advance, the model is selected by Bayesian Information Criterion (BIC),
+\begin{equation}
+\text{BIC} = -2\log \hat{L} + p \log n
+\end{equation}
+which penalizes over-complex models and provides a principled test of whether additional flexibility is warranted.
+
+\textbf{Method 4 - Spectral Clustering (graph-based):} Spectral Clustering constructs an affinity graph and clusters the spectral embedding rather than the original feature space. Given affinity matrix $\mathbf{W}$, it solves:
+\begin{equation}
+\min_{\mathbf{H}} \mathrm{tr}\!\left(\mathbf{H}^T \mathbf{L} \mathbf{H}\right) \quad \text{subject to} \quad \mathbf{H}^T \mathbf{H} = \mathbf{I}
+\end{equation}
+where $\mathbf{L}_{\mathrm{sym}} = \mathbf{I} - \mathbf{D}^{-1/2}\mathbf{W}\mathbf{D}^{-1/2}$ is the normalized graph Laplacian and $\mathbf{H}$ contains leading eigenvectors. Assignment is then performed by K-Means on the embedding. Unlike standard K-Means, this method can capture non-convex manifold structure; here, it uses $k$NN affinity with 10 neighbours.
+
+\textbf{Alternative methods:} Robustness is further checked with DBSCAN and Hierarchical Clustering. DBSCAN is density-based, can discover arbitrary-shape clusters, is resilient to outliers, and does not require pre-specifying $K$; it is parameterized by $\epsilon$ (neighbourhood radius) and $\text{minPts}$ (minimum neighbours). Hierarchical Clustering (Ward linkage) builds an agglomerative dendrogram, providing a multi-scale view of cluster structure.
 
 \subsection{Analysis Plan and Assumptions}
 
-\begin{description}
-    \item[Objectives:] Identify natural groupings of foods based on nutrient composition; understand which nutrient dimensions drive clustering; evaluate cluster quality using multiple metrics.
-    
-    \item[Assumptions:] 
-    \begin{itemize}
-        \item Missing nutrient values are missing at random (MAR), not systematically related to food properties
-        \item Standardized nutrient values properly represent scaled distances between foods
-        \item Euclidean distance in PCA-reduced space approximates meaningful nutrient similarity
-        \item Foods with $>50\%$ missing nutrients are excluded as unreliable
-    \end{itemize}
-    
-    \item[Decisions:] 
-    \begin{itemize}
-        \item \textbf{Row quality rule:} Exclude rows with $\geq 50\%$ missing nutrients so each retained food has at least half of dimensions observed, reducing unstable neighbour distances during KNN imputation.
-        \item \textbf{KNN imputation ($k=5$, distance-weighted):} Compromise between neighbourhood fidelity (small $k$) and variance reduction (large $k$); preserve local nutrient co-variation rather than regressing all gaps to global mean.
-        \item \textbf{PCA dimensionality:} Set to smallest component count exceeding roughly two-thirds variance; this operational rule selected 20 PCs (67.41\% cumulative).
-        \item \textbf{K-Means criterion:} Use Silhouette for primary K selection; retain Gap Statistic as separate parsimony test of whether additional clusters exceed uniform-noise baseline.
-        \item \textbf{Model selection:} K-Means chosen for final reporting (hard assignment, interpretable centroids); GMM upgraded to BIC-selected model so extra complexity is evidence-justified.
-        \item \textbf{Reproducibility:} All K-Means runs use random seed 42 and $n\_init=20$ (multiple restarts); DBSCAN uses density-based ($\epsilon$) selection, not silhouette optimization.
-    \end{itemize}
-\end{description}
+The analysis objective is to identify natural food groupings from nutrient composition, determine which nutrient dimensions drive separation, and evaluate quality through multiple internal metrics. The workflow assumes missing values are missing at random (MAR) rather than systematically tied to food properties, assumes standardized nutrient values provide meaningful scaled distances, assumes Euclidean distance in PCA-reduced space is a workable approximation of nutrient similarity, and treats foods with more than 50\% missing nutrients as unreliable for robust clustering.
+
+The main operational decisions are as follows. A row-quality rule excludes rows with $\geq 50\%$ missing nutrients so each retained food has at least half of dimensions observed, which stabilizes neighbour distances during KNN imputation. Missing values are then imputed with distance-weighted KNN ($k=5$), balancing local fidelity and variance control while preserving local nutrient co-variation better than global mean fill. PCA dimensionality is set to the smallest component count above roughly two-thirds cumulative variance, which yields 20 PCs (67.41\%). K-Means uses Silhouette as the primary $K$ criterion, while Gap Statistic is retained as a separate parsimony test against a uniform-noise baseline. For final reporting, K-Means is chosen for hard assignment and centroid interpretability, while GMM is selected by BIC to ensure additional complexity is evidence-justified. Reproducibility is ensured with seed 42 and $n\_init=20$ for all K-Means runs, and DBSCAN parameter choice remains density-driven rather than silhouette-driven.
 
 %% ===== DATA PREPROCESSING ===== %%
 \section{Data Preprocessing}
@@ -153,112 +111,41 @@ For this analysis, I used a \textbf{multi-track unsupervised design} with three 
 
 \textbf{Source:} Australian Food Composition Database (AFCD), Release 3
 
-Dataset characteristics:
-\begin{itemize}
-    \item Number of samples used for clustering: 497 food items
-    \item Initial features: 265 columns after import structure normalization (Food Key, Classification, and 263 raw nutrient dimensions)
-    \item Numeric features used for modelling: 243 nutrient measurements (after removing 20 zero-variance columns)
-    \item Data type: Multi-dimensional numerical (regression-based features)
-    \item Nutrient examples: Protein (g), Fat (g), Carbohydrates (g), vitamins, minerals, amino acids, etc.
-\end{itemize}
+The clustering dataset contains 497 food items. After import structure normalization, the table includes 265 columns (Food Key, Classification, and 263 raw nutrient dimensions). Following preprocessing, 243 numeric nutrient measurements remain as active modelling features after removing 20 zero-variance columns. The data are multi-dimensional numerical nutrient attributes, including macronutrients and micronutrients such as protein, fat, carbohydrates, vitamins, minerals, and amino acids.
 
 \subsection{Data Cleaning and Preparation}
 
-Key steps of data preprocessing:
+Preprocessing begins with missing-value handling. An explicit row-quality rule removes foods with missing fraction $\geq 0.5$ (code rule: \texttt{missing\_pct < 0.5}), ensuring each retained row has at least half of nutrient dimensions observed before neighbour-based imputation and improving distance reliability; this retains 497 foods for analysis. Remaining missing entries are imputed with \textbf{KNN Imputation} ($k=5$, distance-weighted), where each value is estimated from five nearest neighbours with inverse-distance weighting. This preserves local nutrient co-variation better than column-mean filling, which pulls missing entries toward a global average regardless of food profile. Because KNNImputer is scale-sensitive, imputation is applied after numeric conversion but before standardization, and the scaler is fit on the fully imputed matrix.
 
-\begin{enumerate}
-    \item \textbf{Missing Value Handling:} 
-    \begin{itemize}
-        \item Applied an explicit row-quality rule: remove foods with missing fraction $\geq 0.5$ (code rule: \texttt{missing\_pct < 0.5})
-        \item Rationale: this guarantees each retained row has at least half of nutrient dimensions observed before neighbour-based imputation, improving distance reliability
-        \item Retained 497 foods for clustering analysis
-           \item Remaining missing values imputed using \textbf{KNN Imputation} ($k=5$, distance-weighted): each missing entry is estimated from the 5 nearest neighbours in feature space, weighted by inverse distance. This preserves local nutrient co-variation better than column-mean fill, which regresses every gap toward the global mean regardless of the food's overall nutrient profile.
-           \item Justification: KNNImputer is scale-sensitive, so it was applied after numeric conversion but before standardisation; the scaler is then re-fitted on the fully imputed matrix.
-    \end{itemize}
-    
-    \item \textbf{Feature Selection:} 
-    \begin{itemize}
-        \item Removed 20 zero-variance columns after numeric conversion and missing-value handling
-        \item Retained 243 nutrient dimensions as active features for modelling
-    \end{itemize}
-    
-    \item \textbf{Feature Scaling/Normalization:} 
-    \begin{itemize}
-        \item Applied StandardScaler: $z = \frac{x - \mu}{\sigma}$
-        \item Critical for K-Means: different nutrients have vastly different scales (e.g., protein: 0-50g, vitamin A: 0-12000 IU)
-        \item Verified: post-scaling mean $\approx 0$, std $\approx 1$
-    \end{itemize}
+Feature selection then removes 20 zero-variance columns, leaving 243 active nutrient dimensions for modelling. Feature scaling is performed with StandardScaler, $z = \frac{x - \mu}{\sigma}$, which is essential for K-Means because nutrient magnitudes differ widely (for example, protein around 0--50 g versus vitamin A up to about 12,000 IU); post-scaling checks confirm mean $\approx 0$ and standard deviation $\approx 1$.
 
-    \item \textbf{Correlation Structure Diagnostics:}
-    \begin{itemize}
-        \item Computed a Pearson correlation matrix on all 243 active nutrient features after imputation
-        \item Exported the strongest 20 absolute correlation pairs for audit and report use
-        \item Found 335 feature pairs with $|r| \geq 0.7$ and 211 pairs with $|r| \geq 0.8$, confirming substantial redundancy in the nutrient space
-        \item For readability, the heatmap visualization focuses on the 24 highest-variance features rather than the full $243 \times 243$ matrix
-    \end{itemize}
-    
-    \item \textbf{Dimensionality Reduction (PCA):} 
-    \begin{itemize}
-        \item Applied PCA to reduce 243 active dimensions to 20 components
-        \item First 20 PCs explain $67.41\%$ cumulative variance
-        \item 95\% variance threshold required 84 components
-        \item Trade-off: using 20 components improves clustering compactness and readability, even though it does not maximize retained variance
-    \end{itemize}
-\end{enumerate}
+To diagnose redundancy, a Pearson correlation matrix is computed on all 243 active nutrients after imputation, and the strongest 20 absolute correlation pairs are exported for audit. The analysis finds 335 pairs with $|r| \geq 0.7$ and 211 pairs with $|r| \geq 0.8$, confirming substantial collinearity. For readability, the heatmap emphasizes the 24 highest-variance features rather than the full $243 \times 243$ matrix. Finally, PCA reduces 243 dimensions to 20 components; the first 20 PCs explain 67.41\% cumulative variance, while reaching 95\% would require 84 components, so 20 PCs are selected as a practical balance between compactness, readability, and retained information.
 
 %% ===== EXPERIMENTAL DESIGN ===== %%
 \section{Experimental Design and Model Training}
 
 \subsection{Model Configuration}
 
-K-Means baseline parameters:
+For the K-Means baseline, the algorithm uses k-means++ initialization, 20 restarts to reduce local-minimum risk, Euclidean distance in the 20-dimensional PCA space, silhouette-based $K$ selection (Section \ref{subsec:optimal_k}), and random state 42 for reproducibility.
 
-\begin{itemize}
-    \item \textbf{Algorithm:} K-Means with k-means++ initialization (smart centroid seeding)
-    \item \textbf{Number of Initializations:} 20 (to avoid suboptimal local minima)
-    \item \textbf{Distance Metric:} Euclidean distance
-    \item \textbf{Input Space:} 20-dimensional PCA-reduced space
-    \item \textbf{K (number of clusters):} Determined by Silhouette analysis (see Section \ref{subsec:optimal_k})
-    \item \textbf{Random State:} 42 (reproducibility)
-\end{itemize}
+For the advanced probabilistic model, Gaussian Mixture Models are fit by Expectation-Maximization over $K \in [2,12]$ and covariance types ``full'', ``tied'', ``diag'', and ``spherical'', with minimum BIC used for model selection in the same 20-dimensional PCA space. Additional diagnostics quantify assignment uncertainty via maximum posterior probability and normalized entropy.
 
-Advanced probabilistic model parameters:
-\begin{itemize}
-    \item \textbf{Model family:} Gaussian Mixture Models fit with Expectation-Maximization
-    \item \textbf{Search space:} $K \in [2,12]$ with covariance types ``full'', ``tied'', ``diag'', and ``spherical''
-    \item \textbf{Selection rule:} minimum BIC on the 20-dimensional PCA space
-    \item \textbf{Additional diagnostic:} posterior-probability uncertainty using maximum posterior and normalized entropy
-\end{itemize}
+For Spectral Clustering, affinity is constructed with a $k$-nearest-neighbours graph ($k=10$) represented as a symmetric weight matrix; clustering is performed in the leading-$K$ eigenspace of the normalized Laplacian, and final labels are obtained via K-Means on that embedding (\texttt{assign\_labels='kmeans'}). This configuration is included to capture non-convex manifold structure as a complementary baseline.
 
-Spectral Clustering parameters:
-\begin{itemize}
-    \item \textbf{Affinity:} $k$-nearest-neighbours graph ($k=10$), encoded as a symmetric weight matrix
-    \item \textbf{Spectral embedding:} leading $K$ eigenvectors of the normalised Laplacian
-    \item \textbf{Final assignment:} K-Means on the spectral embedding (assign\_labels=`kmeans')
-    \item \textbf{Justification:} captures non-convex structure and provides a manifold-aware comparison baseline
-\end{itemize}
+For DBSCAN, parameterization follows an auditable density protocol: 5-nearest-neighbour distances are computed in the same 20-PC space and sorted; candidate $\epsilon$ values are drawn from the 70th, 75th, 80th, and 85th percentiles; each candidate is evaluated by resulting cluster count and noise ratio; and the chosen candidate is the highest non-degenerate solution that yields 2--5 clusters with noise ratio $< 20\%$. This avoids circular silhouette-driven tuning and selected $\epsilon = 7.8445$ (85th percentile), producing 2 clusters with 11.07\% noise.
 
-DBSCAN parameterization protocol:
-\begin{itemize}
-    \item \textbf{k-distance basis:} compute 5-nearest-neighbour distances in the same 20-PC space and sort them
-    \item \textbf{Candidate set:} extract $\epsilon$ values from empirical percentiles 70, 75, 80, and 85 of the sorted 5-distance profile
-    \item \textbf{Selection rule:} evaluate each $\epsilon$ candidate by checking cluster count and noise ratio; select the candidate that produces 2--5 clusters with noise ratio $< 20\%$ and non-degenerate cluster sizes (code: select highest non-degenerate solution). Rationale: DBSCAN cluster count is density-driven, not silhouette-driven, so this avoids circular metric re-use.
-    \item \textbf{Outcome:} This process selected $\epsilon = 7.8445$ (85th percentile of 5-distances), yielding 2 clusters + 11.07\% noise
-    \item \textbf{Purpose:} make ``auto-selected'' $\epsilon$ fully auditable; separate parameter selection (density-based) from result evaluation (allows silhouette reporting)
-\end{itemize}
-
-Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.py}):
-\begin{verbatim}
-# 1) preprocess: missingness filter -> KNNImputer(k=5, distance)
-# 2) scale + represent: StandardScaler -> PCA(20 PCs)
-# 3) choose K: KMeans sweep K=2..10 + silhouette + elbow + Gap(B=10)
-# 4) train/report baseline: KMeans(best K, n_init=20, seed=42)
-# 5) compare models: GMM(BIC-selected), Agglomerative, Spectral, DBSCAN
-# 6) validate robustness: component sensitivity, scaler sensitivity, seed stability
-# 7) export audit files: cluster_assignments, model_comparison,
-#    pca_component_sensitivity, scaler_sensitivity, kmeans_stability,
-#    no_pca_baseline, gap_statistic, correlation_top_pairs
-\end{verbatim}
+% Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.py}):
+% \begin{verbatim}
+% # 1) preprocess: missingness filter -> KNNImputer(k=5, distance)
+% # 2) scale + represent: StandardScaler -> PCA(20 PCs)
+% # 3) choose K: KMeans sweep K=2..10 + silhouette + elbow + Gap(B=10)
+% # 4) train/report baseline: KMeans(best K, n_init=20, seed=42)
+% # 5) compare models: GMM(BIC-selected), Agglomerative, Spectral, DBSCAN
+% # 6) validate robustness: component sensitivity, scaler sensitivity, seed stability
+% # 7) export audit files: cluster_assignments, model_comparison,
+% #    pca_component_sensitivity, scaler_sensitivity, kmeans_stability,
+% #    no_pca_baseline, gap_statistic, correlation_top_pairs
+% \end{verbatim}
 
 \subsection{Training and Validation Strategy}
 \label{subsec:optimal_k}
@@ -267,29 +154,9 @@ Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.p
 
 Two complementary approaches were used to determine the number of clusters:
 
-\begin{description}
-    \item[Elbow Method:] Within-cluster sum of squares was computed for $K \in [2,10]$. The curve declined smoothly with no sharp elbow, indicating that model selection should rely on quantitative criteria rather than visual elbow alone.
+The Elbow method computes within-cluster sum of squares for $K \in [2,10]$ and shows a smooth decline without a sharp elbow, indicating that visual elbow inspection alone is insufficient for selection. The primary quantitative criterion is the average silhouette score across the same range, with values $K=2$: 0.1997, $K=3$: 0.1901, $K=4$: 0.2070, $K=5$: 0.2201, $K=6$: 0.2391, $K=7$: \textbf{0.2521} (maximum), $K=8$: 0.2120, $K=9$: 0.2106, and $K=10$: 0.2266.
 
-    \item[Silhouette Score (Primary):] We evaluated average silhouette for each K:
-    \begin{itemize}
-        \item $K=2$: 0.1997
-        \item $K=3$: 0.1901
-        \item $K=4$: 0.2070
-        \item $K=5$: 0.2201
-        \item $K=6$: 0.2391
-        \item $K=7$: \textbf{0.2521} $\leftarrow$ \textbf{Maximum}
-        \item $K=8$: 0.2120
-        \item $K=9$: 0.2106
-        \item $K=10$: 0.2266
-    \end{itemize}
-\end{description}
-
-\textbf{Decision framework:} The two criteria reveal different aspects of nutrient structure.
-\begin{itemize}
-    \item \textbf{Macro-structure evidence (Gap Statistic):} $K=2$ indicates that the minimum non-random partition exists---i.e., nutrients form at least two distinguishable groups relative to uniform noise. This coarse view is valuable as a baseline.
-    \item \textbf{Fine-grained structure (Silhouette):} $K=7$ (silhouette 0.2521) provides practical granularity for downstream interpretation, with foods grouped into 7 subclasses that exhibit moderate internal similarity and acceptable separation.
-\end{itemize}
-This report focuses on $K=7$ for all downstream profiling, while noting that $K=2$ represents a valid upper-level hierarchy within the same dataset. (Detailed $K=2$ analysis is deferred to future work.)
+\textbf{Decision framework:} The criteria capture different structural scales. Gap Statistic provides macro-structure evidence, where $K=2$ indicates a minimum non-random partition relative to uniform noise and therefore a valid coarse baseline. Silhouette provides fine-grained partition evidence, where $K=7$ (0.2521) offers practical granularity for downstream profiling with moderate compactness and separation. The report therefore uses $K=7$ for detailed analysis while acknowledging $K=2$ as a meaningful upper-level hierarchy; a dedicated $K=2$ interpretation is left for future work.
 
 \textbf{Gap Statistic (Principled criterion):} The Gap Statistic (Tibshirani et al., 2001) compares within-cluster dispersion $W_k$ against $B=10$ Monte Carlo reference datasets drawn uniformly from the feature bounding box:
     \begin{equation}
@@ -299,22 +166,13 @@ This report focuses on $K=7$ for all downstream profiling, while noting that $K=
 
 \subsubsection{Validation Metrics}
 
-\begin{itemize}
-    \item \textbf{Silhouette Score:} 0.2521, indicating moderate but non-trivial structure in nutrient space.
-    \item \textbf{Calinski-Harabasz Index:} 68.82, indicating reasonable between-cluster separation (higher is better; typical range 50--100 for 7 clusters on 20-D data).
-    \item \textbf{Davies-Bouldin Index:} 1.3249. Lower values indicate tighter clusters; DB $< 1.5$ is generally acceptable, and values $< 2$ indicate well-separated clusters. This value suggests moderate partition quality consistent with silhouette evidence.
-\end{itemize}
+Validation metrics are consistent with moderate but meaningful structure: the Silhouette score is 0.2521, the Calinski-Harabasz index is 68.82 (reasonable between-cluster separation, with higher being better), and the Davies-Bouldin index is 1.3249 (lower is better; values below 1.5 are generally acceptable for this context). Together these values support a non-trivial yet overlapping partition.
 
 \subsubsection{Reproducibility Protocol}
 
 To ensure reproducibility and fair comparison across experiments:
 
-\begin{itemize}
-    \item All K-Means runs used fixed \texttt{random\_state=42} and \texttt{n\_init=20}
-    \item The same preprocessing pipeline (missingness filtering, KNN imputation, scaling, PCA fitting) was applied before all K comparisons
-    \item Cluster assignments were exported to \texttt{cluster\_assignments.csv} for downstream audit and verification
-    \item All plots were generated directly from the analysis script without manual data editing
-\end{itemize}
+All K-Means runs use fixed \texttt{random\_state=42} and \texttt{n\_init=20}. The same preprocessing pipeline (missingness filtering, KNN imputation, scaling, and PCA fitting) is applied before every K comparison. Cluster assignments are exported to \texttt{cluster\_assignments.csv} for auditability, and all figures are generated directly from the analysis script without manual editing.
 
 %% ===== RESULTS ===== %%
 \section{Results and Output}
@@ -504,12 +362,7 @@ where $x_{i,d}$ is nutrient $d$ for food $i$, $\bar{x}_d$ is global mean, and $C
 
 \vspace{0.3cm}
 \noindent \textbf{Key findings:}
-\begin{itemize}
-    \item \textbf{Dominant background cluster:} Cluster 4 contains 38.03\% of foods and 87 unique classification codes, indicating a broad central nutrient profile rather than a narrow food niche.
-    \item \textbf{Specialized minority cluster:} Cluster 0 is tiny (1.01\%) and spans only 2 unique classification codes, suggesting an extreme or highly specific nutrient composition.
-    \item \textbf{Moderate global separability:} K-Means at $K=7$ reached silhouette 0.2521 and Calinski-Harabasz 68.82, consistent with continuous nutritional gradients rather than sharply separated classes.
-    \item \textbf{Initialization sensitivity exists:} Across 30 random seeds, mean ARI against seed-42 labels was 0.7402 (std 0.1155), so conclusions should be interpreted as stable at a broad level but not perfectly deterministic.
-\end{itemize}
+Cluster 4 is the dominant background group, containing 38.03\% of foods and 87 unique classification codes, which indicates a broad central nutrient profile rather than a narrow niche. At the opposite end, Cluster 0 is a specialized minority (1.01\%) spanning only 2 unique classification codes, consistent with an extreme nutritional profile. Global separability remains moderate, with K-Means at $K=7$ producing silhouette 0.2521 and Calinski-Harabasz 68.82, which aligns with a continuous nutrient gradient rather than sharply separated classes. Initialization sensitivity is present: across 30 random seeds, the mean ARI against seed-42 labels is 0.7402 (std 0.1155), so subgroup interpretations should be read as broadly stable trends rather than perfectly deterministic partitions.
 
 \noindent The first 5 principal components capture 39.19\% of total variance, which indicates cluster separation is still driven by distributed combinations of nutrients rather than any single nutrient axis.
 
@@ -518,41 +371,16 @@ where $x_{i,d}$ is nutrient $d$ for food $i$, $\bar{x}_d$ is global mean, and $C
 Beyond K-Means, I systematically evaluated four alternative algorithms to assess robustness from probabilistic, hierarchical, density-based, and manifold-based perspectives:
 
 \vspace{0.2cm}
-\noindent \textbf{1. Gaussian Mixture Models (GMM):}
-\begin{itemize}
-    \item Selected by BIC over $K \in [2,12]$ and four covariance structures
-    \item Best model: full covariance with $K=12$
-    \item Silhouette Score: 0.2345; Adjusted Rand Index vs K-Means: 0.5822
-    \item Soft-assignment diagnostics: mean maximum posterior probability = 0.9997; mean normalized entropy = 0.0005
-    \item Interpretation: the more complex probabilistic model did not improve hard partition quality, but it gave a principled test of overlap and showed that most assignments remained highly confident after PCA compression
-\end{itemize}
+\noindent \textbf{Gaussian Mixture Models (GMM):} GMM was selected by BIC over $K \in [2,12]$ and four covariance structures, with the best model using full covariance and $K=12$. Its silhouette was 0.2345 and ARI versus K-Means was 0.5822. Soft-assignment diagnostics remained highly confident (mean maximum posterior probability 0.9997; mean normalized entropy 0.0005). The richer probabilistic model therefore did not improve hard-partition quality, but it provided a principled overlap diagnostic.
 
 \vspace{0.2cm}
-\noindent \textbf{2. Agglomerative Clustering (Ward):}
-\begin{itemize}
-    \item Configured with $K=7$ and Ward linkage
-    \item Silhouette Score: 0.1887; Adjusted Rand Index vs K-Means: 0.5054
-    \item Interpretation: Hierarchical merging captures a partially similar structure, but still underperforms K-Means on internal compactness
-\end{itemize}
+\noindent \textbf{Agglomerative Clustering (Ward):} With $K=7$ and Ward linkage, the method achieved silhouette 0.1887 and ARI 0.5054 versus K-Means. This indicates partial structural agreement but weaker internal compactness than the K-Means baseline.
 
 \vspace{0.2cm}
-\noindent \textbf{3. DBSCAN (density-based):}
-\begin{itemize}
-    \item Parameterized via k-distance profile: 5-NN distances scanned at percentiles 70/75/80/85; selected 85th percentile estimate ($\epsilon=7.8445$) based on cluster count and noise ratio (not silhouette optimization)
-    \item Result: 2 dense clusters + 11.07\% noise points
-    \item Inlier silhouette: 0.4222 (on non-noise points only; not directly comparable to full-partition methods)
-    \item ARI vs K-Means: 0.0631
-    \item Interpretation: DBSCAN identifies a few very dense data cores separated by noise/outliers, which is structurally different from K-Means' complete partition. The low ARI confirms it is not recovering the same grouping structure. Importantly, its silhouette is computed only on inlier points, so it is not a fair comparison on the same evaluation set.
-\end{itemize}
+\noindent \textbf{DBSCAN (density-based):} Using the k-distance profile (5-NN distances at percentiles 70/75/80/85), the selected estimate was the 85th percentile ($\epsilon=7.8445$), chosen by cluster-count and noise-ratio constraints rather than silhouette optimization. The result was 2 dense clusters plus 11.07\% noise. Inlier-only silhouette reached 0.4222, but this is not directly comparable with full-partition methods, and ARI versus K-Means was 0.0631. The evidence suggests DBSCAN captures dense cores and outliers rather than the same global partition.
 
 \vspace{0.2cm}
-\noindent \textbf{4. Spectral Clustering (graph \& manifold-based):}
-\begin{itemize}
-    \item Affinity graph constructed from 10 nearest neighbours; spectral embedding of normalised Laplacian; K-Means assignment on embedding
-    \item $K=7$, silhouette: 0.1507; ARI vs K-Means: 0.5997
-    \item Captures non-convex cluster shapes invisible to Euclidean distance
-    \item Interpretation: ARI of 0.5997 indicates the same broad groupings as K-Means, with discrepancies at cluster boundaries suggesting the nutrient manifold has non-linear curvature that Euclidean K-Means cannot fully capture
-\end{itemize}
+\noindent \textbf{Spectral Clustering (graph \& manifold-based):} With 10-neighbour affinity, spectral embedding of the normalized Laplacian, and K-Means assignment in embedding space, the method at $K=7$ produced silhouette 0.1507 and ARI 0.5997 versus K-Means. This indicates shared broad structure with boundary-level differences, consistent with non-linear manifold effects not fully captured by Euclidean K-Means.
 
 \vspace{0.2cm}
 \noindent \textbf{Synthesis:} The complex GMM analysis strengthens the assignment because it tests a richer modelling assumption rather than merely repeating K-Means. However, the evidence still favors K-Means as the final reporting model: it gives the best full-partition silhouette, simpler interpretation, and a cleaner explanation of cluster sizes. DBSCAN remains valuable as a complementary detector of dense cores and potential anomalies.
@@ -561,40 +389,7 @@ Beyond K-Means, I systematically evaluated four alternative algorithms to assess
 
 To evaluate robustness of modelling choices, we tested the following configurations:
 
-\begin{enumerate}
-    \item \textbf{Variation 1 - Full Feature Space (No PCA):} K-Means with $K=7$ directly on standardized 243-dimensional features.
-    \begin{itemize}
-        \item Result: Silhouette = 0.1404, Calinski-Harabasz = 38.10
-        \item Traceability: exported in \texttt{no\_pca\_baseline.csv}
-        \item Conclusion: PCA nearly doubles the silhouette score, confirming that dimensionality reduction is crucial for this distance-based pipeline.
-    \end{itemize}
-
-    \item \textbf{Variation 2 - Alternative K values:}
-    \begin{itemize}
-        \item K=6: silhouette = 0.2391
-        \item K=7: silhouette = 0.2521 (best in tested range)
-        \item Conclusion: K=6 and K=7 are close; K=7 gives the strongest internal separation in the tested sweep.
-    \end{itemize}
-
-    \item \textbf{Variation 3 - Different scaling methods:}
-    \begin{itemize}
-        \item StandardScaler: silhouette = 0.2521
-        \item MinMaxScaler: silhouette = 0.2412
-        \item RobustScaler: silhouette = 0.7098
-        \item Interpretation: the RobustScaler jump is treated as a geometric artefact, not automatic evidence of better clustering. The value is extreme relative to all other model/representation results (roughly 0.15--0.42 across methods and settings), and likely reflects heavy IQR compression that exaggerates compactness in transformed space. To keep cross-model comparability and avoid overfitting one metric, StandardScaler was retained as the conservative baseline (see \texttt{scaler\_sensitivity.csv} and \texttt{model\_comparison.csv}).
-    \end{itemize}
-
-    \item \textbf{Variation 4 - PCA component sensitivity:}
-    \begin{itemize}
-        \item 5 components (39.19\% variance): silhouette = 0.3639
-        \item 10 components (52.16\% variance): silhouette = 0.3231
-        \item 15 components (60.80\% variance): silhouette = 0.2728
-        \item 20 components (67.41\% variance): silhouette = 0.2521
-        \item 30 components (76.29\% variance): silhouette = 0.2141
-        \item 50 components (86.51\% variance): silhouette = 0.1806
-        \item Conclusion: fewer components yield higher compactness metrics, showing a clear trade-off between variance retained and cluster separation. 20 components was selected to preserve broader nutrient information (67.41\% variance) while maintaining acceptable separation for the shared K-Means/GMM/Spectral comparison space.
-    \end{itemize}
-\end{enumerate}
+Variation 1 runs K-Means with $K=7$ directly on standardized 243-dimensional features without PCA and yields silhouette 0.1404 and Calinski-Harabasz 38.10 (exported in \texttt{no\_pca\_baseline.csv}), showing that PCA nearly doubles partition quality for this distance-based pipeline. Variation 2 compares nearby $K$ values and shows $K=6$ at silhouette 0.2391 and $K=7$ at 0.2521, confirming that both are plausible but $K=7$ is strongest in the tested range. Variation 3 compares scaling methods and reports StandardScaler 0.2521, MinMaxScaler 0.2412, and RobustScaler 0.7098; the RobustScaler jump is treated as a likely geometric artefact rather than direct evidence of better structure because it is extreme relative to the broader result range (roughly 0.15--0.42) and may reflect heavy IQR compression. To preserve cross-model comparability and avoid metric overfitting, StandardScaler remains the conservative baseline (see \texttt{scaler\_sensitivity.csv} and \texttt{model\_comparison.csv}). Variation 4 evaluates PCA component sensitivity and finds silhouettes of 0.3639 (5 components, 39.19\% variance), 0.3231 (10, 52.16\%), 0.2728 (15, 60.80\%), 0.2521 (20, 67.41\%), 0.2141 (30, 76.29\%), and 0.1806 (50, 86.51\%), showing a clear trade-off between retained variance and compactness.
 
 \noindent These variations confirm that clustering behaviour is sensitive to representation choices, and that reporting sensitivity analyses is essential for credible unsupervised results.
 
@@ -605,70 +400,23 @@ To evaluate robustness of modelling choices, we tested the following configurati
 
 The analysis reveals the following key findings:
 
-\begin{itemize}
-    \item \textbf{Moderate cluster structure:} K-Means achieved silhouette 0.2521, consistent with meaningful but overlapping clusters in a continuous nutrient space.
-
-    \item \textbf{Central tendency with minority extremes:} Cluster 4 (38.03\%) forms a broad background profile spanning 87 unique food classifications, while Cluster 0 (1.01\%, 5 foods) captures an extreme nutritional niche.
-
-    \item \textbf{Strong representation effect:} Without PCA, silhouette dropped to 0.1404, showing that dimensionality reduction nearly doubles partition quality for this distance-based pipeline. Evidence: \texttt{no\_pca\_baseline.csv} and \texttt{k\_selection\_metrics.csv}.
-
-    \item \textbf{Correlation evidence supports PCA:} The raw nutrient space contains extensive redundancy, with 335 pairs above $|r|=0.7$ including two perfectly correlated pairs. PCA is therefore essential rather than decorative.
-
-    \item \textbf{Complex-model insight:} The BIC-selected GMM chose a richer 12-component full-covariance structure, but reached only silhouette 0.2345. A more expressive model did not overturn the core conclusion, validating K-Means as the final reporting model.
-
-    \item \textbf{Cross-model robustness:} Cross-algorithm ARI values (0.5054--0.5997) confirm partial consensus across all methods, while DBSCAN found dense cores with 11.07\% noise. Evidence is reported in Table~2 and the exported comparison table. Structure is real but perspective-dependent.
-
-    \item \textbf{Stability caveat:} K-Means seed sensitivity was non-negligible (mean ARI 0.7402, std 0.1155), so subgroup-level interpretations should be treated as robust trends rather than exact partitions (see \texttt{kmeans\_stability.csv}).
-\end{itemize}
+Overall, K-Means at $K=7$ yields a moderate cluster structure (silhouette 0.2521), which is consistent with meaningful but overlapping groups in continuous nutrient space. The size profile shows a central tendency with minority extremes: Cluster 4 (38.03\%) forms a broad background profile spanning 87 unique classifications, while Cluster 0 (1.01\%, 5 foods) appears as an extreme niche. Representation choice is decisive: without PCA, silhouette drops to 0.1404 (see \texttt{no\_pca\_baseline.csv} and \texttt{k\_selection\_metrics.csv}), and this aligns with strong redundancy in the raw nutrient space (335 pairs with $|r| > 0.7$, including perfectly correlated pairs). The BIC-selected GMM chooses a richer 12-component full-covariance model but reaches silhouette 0.2345, so additional model complexity does not overturn the core conclusion in favor of K-Means for reporting. Cross-model ARI values (0.5054--0.5997) indicate partial consensus, while DBSCAN highlights dense cores with 11.07\% noise, confirming that structure is real but method-dependent. Finally, seed sensitivity is non-negligible (mean ARI 0.7402, std 0.1155), so subgroup-level claims should be interpreted as robust trends rather than exact fixed partitions (see \texttt{kmeans\_stability.csv}).
 
 \subsection{Connection to Course Concepts}
 
 Several machine learning principles from COMP4702 lectures are deeply embedded in this analysis:
 
-\begin{description}
-    \item[Unsupervised structure discovery:] Without labels, clustering quality must be argued from internal evidence. The observed silhouette level (0.2521) and moderate cross-model ARI agreement (0.5054--0.5997) match a realistic interpretation of nutritional data as structured but overlapping.
-    
-    \item[Curse of dimensionality and representation learning:] The no-PCA run dropped to silhouette 0.1404, while PCA-space clustering reached 0.2521. This empirical contrast directly supports the lecture claim that representation quality dominates distance-based performance in high dimensions.
-    
-    \item[Correlation, redundancy, and PCA:] With 335 nutrient pairs above $|r| \geq 0.7$, the raw feature space is strongly redundant. PCA is therefore a structural reparameterization, not a cosmetic step, and is justified before Euclidean clustering.
-    
-    \item[Model selection under different assumptions:] K-Means used silhouette for $K$ selection, whereas GMM used BIC over covariance structures and component counts. Using criterion-model alignment reflects course guidance that evaluation rules should match model assumptions.
-    
-    \item[Hard vs. probabilistic assignment:] GMM adds soft posteriors and covariance flexibility, but still produced lower partition silhouette (0.2345) than K-Means. This concretely supports the principle that higher model capacity does not guarantee better unsupervised partitions.
-
-    \item[Conservative preprocessing decisions:] KNN imputation ($k=5$, distance-weighted), StandardScaler, and 20-PC representation were retained because they gave stable, interpretable, and reproducible outcomes across all comparison models rather than maximizing one metric in isolation.
-
-    \item[Gap Statistic as hypothesis-style evidence:] Gap-optimal $K=2$ versus silhouette-optimal $K=7$ illustrates criterion tension: parsimonious global structure versus finer local compactness. Reporting both prevents over-claiming and aligns with lecture emphasis on multi-criterion reasoning.
-\end{description}
+This analysis reflects several core COMP4702 concepts in applied form. First, unsupervised structure discovery requires internal evidence rather than labels, and the combination of silhouette 0.2521 with cross-model ARI agreement around 0.5054--0.5997 supports a realistic interpretation of nutritional data as structured but overlapping. Second, the curse of dimensionality appears empirically: the no-PCA result (0.1404) versus PCA-space result (0.2521) confirms that representation quality dominates distance-based clustering in high dimensions. Third, correlation redundancy is substantial (335 pairs above $|r| \geq 0.7$), so PCA acts as structural reparameterization rather than cosmetic compression. Fourth, model selection is criterion-dependent by design: K-Means uses silhouette for $K$ choice, while GMM uses BIC over covariance structures and component counts, matching evaluation to model assumptions. Fifth, the hard-vs-probabilistic distinction is tested directly: although GMM increases flexibility through covariances and soft posteriors, it does not exceed K-Means in partition silhouette (0.2345 vs 0.2521), illustrating that higher capacity does not guarantee better unsupervised partitions. Finally, Gap-optimal $K=2$ versus silhouette-optimal $K=7$ demonstrates principled criterion tension between parsimonious macro-structure and finer local compactness, which is why both are reported rather than forcing a single-metric narrative.
 
 \subsection{Limitations and Challenges}
 
-\begin{itemize}
-    \item \textbf{Missing data imbalance:} Some nutrient columns (e.g., specialized micronutrients) had $>60\%$ missingness. Even KNN imputation may introduce bias for under-measured nutrients when the local neighbourhood is sparse.
-    
-    \item \textbf{Moderate cluster quality:} Silhouette Score 0.2521 is modest (literature often treats $\geq 0.5$ as strong). This likely reflects genuine continuity in nutrient space rather than a cleanly separable taxonomy.
-    
-    \item \textbf{Distance metric assumptions:} Euclidean distance can be problematic when feature correlations are high. Nutrient profiles are inherently correlated (e.g., high-protein foods often high in B vitamins); Mahalanobis distance might perform better.
-    
-    \item \textbf{Model-selection limitation:} The BIC-selected GMM chose 12 components with almost deterministic posterior assignment. This suggests the probabilistic model may still behave close to a hard partition after PCA, so the ``soft'' interpretation should not be overstated.
-
-    \item \textbf{Computational constraints:} Used 20 PCA components (67.41\% variance) rather than 84 components needed for 95\% variance to balance runtime, interpretability, and reproducibility.
-    
-    \item \textbf{Interpretability:} Clusters in PCA-reduced space lack direct nutrient interpretation. Mapping back to original features complex; this report identifies top discriminating features but complete interpretation difficult.
-\end{itemize}
+Several limitations remain. Missingness is uneven across nutrient columns, with some specialized micronutrients above 60\% missing, so even KNN imputation may introduce bias when local neighbourhoods are sparse. Cluster quality is moderate rather than strong (silhouette 0.2521), which likely reflects continuous nutrient transitions rather than sharply separable classes. Distance assumptions are also imperfect: Euclidean geometry can be suboptimal in highly correlated feature spaces, and Mahalanobis-style metrics may better reflect covariance structure. Although GMM is selected by BIC with 12 components, posterior assignments are almost deterministic, suggesting that after PCA the probabilistic interpretation remains close to a hard partition and should not be overstated. In addition, computational and reporting constraints motivated 20 PCs (67.41\% variance) instead of 84 PCs for 95\% variance, and interpretation in PCA space remains indirect because mapping cluster patterns back to original nutrients is complex.
 
 \subsection{Validity and Robustness Considerations}
 
 To avoid over-claiming, the following validity checks are emphasized:
 
-\begin{itemize}
-    \item \textbf{Internal validity only:} evaluation used internal clustering indices (Silhouette, Calinski-Harabasz) without external labels, so conclusions are structural rather than predictive.
-    \item \textbf{No external ground-truth labels:} this AFCD extract contains numeric classification codes but not a validated semantic label set suitable for supervised external metrics (e.g., NMI/purity). Cluster meaning is therefore argued from convergence across internal diagnostics and cross-model agreement.
-    \item \textbf{Model sensitivity:} $K=6$ and $K=10$ both produce relatively high silhouette values in this sweep, so cluster granularity remains partly analyst-dependent.
-    \item \textbf{Criterion dependence:} K-Means was selected by silhouette, whereas GMM was selected by BIC. The fact that both routes still support similar medium-strength structure is more convincing than relying on one metric alone.
-    \item \textbf{Small-cluster caution:} the smallest cluster has 1.01\% support (5/497 foods), so very small groups may be sensitive to preprocessing choices and should be interpreted as hypotheses rather than fixed categories.
-    \item \textbf{Semantic limitation:} \texttt{Classification} is coded numerically in this dataset extract, so cluster semantics are inferred from statistical structure rather than rich textual labels.
-\end{itemize}
+Validity is primarily internal: evaluation relies on indices such as Silhouette and Calinski-Harabasz without external labels, so conclusions are structural rather than predictive. This AFCD extract includes numeric classification codes but not a validated semantic ground-truth suitable for supervised external metrics (for example, NMI or purity), so cluster meaning is inferred from convergence across internal diagnostics and cross-model agreement. Sensitivity analyses also show that nearby values such as $K=6$ and $K=10$ remain competitive in silhouette, indicating that granularity retains some analyst dependence. Criterion dependence is explicit by design: K-Means is selected by silhouette while GMM is selected by BIC, and the fact that both routes support similar medium-strength structure is stronger evidence than a single-metric claim. Small-cluster interpretation is cautious because the smallest cluster has only 1.01\% support (5/497 foods), and semantics remain constrained because \texttt{Classification} is numeric in this extract rather than richly labeled text.
 
 Overall, the evidence supports a meaningful but moderate cluster structure, which is a realistic outcome for complex nutritional data with gradual transitions.
 
@@ -676,14 +424,7 @@ Overall, the evidence supports a meaningful but moderate cluster structure, whic
 
 To align the final report with the COMP4702 rubric, the key evidence mapping is:
 
-\begin{itemize}
-    \item \textbf{Analysis process (method and decisions):} End-to-end preprocessing, model design, and rationale are documented in Sections 2--4, including explicit assumptions and parameter rules.
-    \item \textbf{Results and output quality:} Quantitative evidence is triangulated across exported tables and figures in Section 5, with sensitivity analyses reported rather than omitted.
-    \item \textbf{Analysis and discussion depth:} Section 6 links observed metrics (silhouette, ARI, Gap, stability) to methodological implications and limitations instead of only restating results.
-    \item \textbf{Presentation clarity and coherence:} The narrative follows method $\rightarrow$ evidence $\rightarrow$ interpretation, and all headline claims are numerically anchored.
-    \item \textbf{Reflection quality:} Section 7 uses concrete mistakes, revisions, and learning outcomes tied to measured results, not generic commentary.
-    \item \textbf{Depth and complexity:} Beyond baseline K-Means, the report includes BIC-selected GMM, Spectral, DBSCAN, Gap Statistic, and robustness diagnostics.
-\end{itemize}
+The report is aligned to the COMP4702 rubric by documenting end-to-end analysis process and decision logic in Sections 2--4, triangulating output quality through quantitative tables and figures in Section 5 (including sensitivity analyses), and linking observed metrics (silhouette, ARI, Gap, stability) to methodological implications in Section 6 rather than merely restating results. Presentation follows a method-to-evidence-to-interpretation structure with numerically anchored claims, reflection in Section 7 is based on concrete mistakes and revisions, and analytical depth extends beyond baseline K-Means through BIC-selected GMM, Spectral Clustering, DBSCAN, Gap Statistic, and robustness diagnostics.
 
 %% ===== PERSONAL REFLECTION ===== %%
 \section{Personal Reflection}
@@ -814,22 +555,7 @@ write_csv('cluster_top_features.csv', cluster_feature_profiles)
 
 \subsection{Generated Outputs}
 
-\begin{itemize}
-    \item \texttt{figure1\_elbow\_silhouette.png} -- Elbow and Silhouette curves for K selection
-    \item \texttt{figure2\_pca\_clusters\_2d.png} -- 2D PCA projection with K-Means centroids
-    \item \texttt{figure3\_explained\_variance.png} -- PCA explained variance diagnostics
-    \item \texttt{figure4\_model\_comparison.png} -- Silhouette comparison across algorithms
-    \item \texttt{figure5\_kmeans\_stability.png} -- Stability histogram across random seeds
-    \item \texttt{figure6\_correlation\_heatmap.png} -- Pearson correlation heatmap for high-variance nutrient features
-    \item \texttt{cluster\_assignments.csv} -- Multi-model cluster labels per food
-    \item \texttt{k\_selection\_metrics.csv} and \texttt{model\_comparison.csv} -- core quantitative diagnostics
-    \item \texttt{gap\_statistic.csv} -- Gap Statistic values and uncertainty terms ($s_k$) for K-selection audit
-    \item \texttt{no\_pca\_baseline.csv} -- baseline K-Means metrics on standardized full feature space without PCA
-    \item \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, and \texttt{kmeans\_stability.csv} -- robustness and reproducibility diagnostics
-    \item \texttt{correlation\_top\_pairs.csv} -- strongest absolute nutrient correlations used in the matrix analysis
-    \item Core audit copies are included in submission folder \texttt{SubmitFile/Evidence/}.
-    \item Included audit files: \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, and \texttt{gap\_statistic.csv}.
-\end{itemize}
+The generated outputs include \texttt{figure1\_elbow\_silhouette.png} (Elbow and Silhouette curves), \texttt{figure2\_pca\_clusters\_2d.png} (2D PCA projection with K-Means centroids), \texttt{figure3\_explained\_variance.png} (PCA variance diagnostics), \texttt{figure4\_model\_comparison.png} (cross-algorithm silhouette comparison), \texttt{figure5\_kmeans\_stability.png} (seed stability histogram), and \texttt{figure6\_correlation\_heatmap.png} (high-variance nutrient correlation heatmap). The exported tabular artifacts include \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, \texttt{gap\_statistic.csv}, \texttt{no\_pca\_baseline.csv}, \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, \texttt{kmeans\_stability.csv}, and \texttt{correlation\_top\_pairs.csv}. Core audit copies are placed in \texttt{SubmitFile/Evidence/}, including \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, and \texttt{gap\_statistic.csv}.
 
 \section{References}
 
@@ -865,60 +591,25 @@ M. L. Waskom, ``seaborn: Statistical data visualization,'' \textit{Journal of Op
 
 \subsection{AI Tool Usage}
 
-\begin{itemize}
-    \item \textbf{AI tools used:} GitHub Copilot (code suggestions), general LLM (concept clarification, debugging advice)
-    \item \textbf{Limited scope of AI use:} 
-    \begin{itemize}
-        \item Initial boilerplate scaffolding for imports and file I/O (GitHub Copilot suggestions)
-        \item Debugging visualization code (matplotlib syntax questions)
-        \item Vocabulary/phrasing suggestions for report writing (LLM)
-        \item NOT used for: Experimental design decisions, parameter selection rationale, interpretation of results, personal reflection sections
-    \end{itemize}
-    \item \textbf{Verification:} All code has been tested, executed, and results verified manually. All interpretations and conclusions are my own analysis, not AI-generated text.
-\end{itemize}
+AI tools used include GitHub Copilot (for code suggestions) and a general LLM (for concept clarification and debugging advice). The scope of AI use was limited to initial boilerplate scaffolding for imports and file I/O, debugging support for visualization syntax (for example matplotlib usage), and wording suggestions during report drafting. AI was not used to make experimental design decisions, justify parameter selection, interpret final results, or write personal reflection conclusions. All code was executed and manually verified, and all analytical interpretations and conclusions are the author's own.
 
 \subsection{Personal Code Contribution}
 
 The analysis script \texttt{analysis\_clustering.py} is substantially personal work. Specifically:
 
 \subsubsection{Core unsupervised learning logic (100\% personal)}
-\begin{itemize}
-    \item Systematic K evaluation loop with silhouette scoring
-    \item PCA component sensitivity analysis (testing 6 different component counts)
-    \item K-Means training with k-means++ initialization and reproducibility (random\_state)
-    \item Feature importance calculation: cluster-level centroid deviations from global mean
-\end{itemize}
+This part includes the systematic K-evaluation loop with silhouette scoring, PCA component sensitivity analysis across six component settings, K-Means training with k-means++ initialization and reproducibility control (\texttt{random\_state}), and feature-importance calculation through cluster-centroid deviations from the global mean.
 
 \subsubsection{Algorithm comparison framework (100\% personal)}
-\begin{itemize}
-    \item Gaussian Mixture Model implementation and soft-assignment extraction
-    \item DBSCAN with k-distance graph analysis for parameter selection
-    \item Adjusted Rand Index computation for cross-algorithm agreement
-    \item Comparative evaluation table (Silhouette vs. method)
-\end{itemize}
+This framework includes Gaussian Mixture Model implementation with soft-assignment extraction, DBSCAN with k-distance profile analysis for parameter selection, Adjusted Rand Index computation for cross-algorithm agreement, and construction of comparative evaluation tables across methods.
 
 \subsubsection{Robustness testing (100\% personal)}
-\begin{itemize}
-    \item Scaling method comparison (StandardScaler, MinMaxScaler, RobustScaler)
-    \item PCA components vs. silhouette curve (identify diminishing returns)
-    \item Cluster diversity analysis using classification code counts
-    \item Sensitivity analysis across K=2 to K=10 range
-\end{itemize}
+Robustness testing covers scaling-method comparison (StandardScaler, MinMaxScaler, RobustScaler), PCA-components versus silhouette trend analysis to identify diminishing returns, cluster-diversity analysis using classification-code counts, and sensitivity analysis across $K=2$ to $K=10$.
 
 \subsubsection{Data preprocessing (95\% personal, 5\% library usage)}
-\begin{itemize}
-    \item Custom missing value handling logic: threshold-based row deletion ($>50\%$ cutoff), then distance-weighted KNN imputation
-    \item Data type conversion loop and NaN detection
-    \item Feature variance detection and zero-variance column removal
-    \item Export to CSV with index tracking for reproducibility
-\end{itemize}
+Data preprocessing work includes custom missing-value logic with threshold-based row deletion ($>50\%$ cutoff) followed by distance-weighted KNN imputation, data-type conversion and NaN detection routines, feature-variance checks with zero-variance removal, and reproducible CSV export with index tracking.
 
 \subsubsection{Visualization (70\% personal, 30\% library templates)}
-\begin{itemize}
-    \item Custom matplotlib code for multi-panel figures (Elbow + Silhouette side-by-side, PCA projection with centroids, explained variance stacked)
-    \item Color mapping for cluster membership
-    \item Axis labeling with variance percentages
-    \item Legend and annotation placement
-\end{itemize}
+Visualization work includes custom matplotlib implementations for multi-panel plots (including Elbow-plus-Silhouette layouts, PCA projection with centroids, and explained-variance displays), as well as cluster color mapping, axis labeling with variance percentages, and legend/annotation placement adjustments.
 
 \end{document}
