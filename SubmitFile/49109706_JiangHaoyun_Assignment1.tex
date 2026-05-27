@@ -1,4 +1,4 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[11pt,a4paper]{article}
 
 %% PREAMBLE: Machine Learning Assignment Report %%
 %=================================================
@@ -7,28 +7,40 @@
 \newcommand*\Session{Semester 1, 2026} 
 \newcommand*\Title{Assignment 1 Report}
 
-\title{\CourseCode\ \CourseName\ (\Session): \\ \Title}
-\author{%
-\IEEEauthorblockN{Haoyun Jiang}
-\IEEEauthorblockA{Student ID: 49109706 \\
-\texttt{haoyun.jiang@student.uq.edu.au}}
-}
+\title{\CourseCode\ \CourseName\ (\Session) \\[0.5cm]
+\large \Title}
+\author{Haoyun Jiang \\ Student ID: 49109706 \\ \texttt{haoyun.jiang@student.uq.edu.au}}
+\date{\today}
 
-\usepackage{graphicx,amssymb,amsmath,booktabs}
+\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage,booktabs}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{geometry}
+\geometry{margin=20mm, top=25mm, bottom=25mm}
+\usepackage{setspace}
+\onehalfspacing
+
+% Header and Footer
+\pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\lhead{\CourseCode\ \CourseName}
+\rhead{\Title}
+\cfoot{Page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
 
 \begin{document}
 
 \maketitle
+\vspace{0.3cm}
 
 \begin{abstract}
 This report develops a rigorous unsupervised workflow for the AFCD Release 3 nutrient dataset, upgrading three methodological dimensions beyond a standard K-Means baseline. First, missing values are imputed via KNN Imputation ($k=5$, distance-weighted) rather than column means, preserving local nutrient co-variation. Second, K selection uses the Gap Statistic (Tibshirani et al., 2001) in addition to Silhouette and Elbow evidence, providing a principled reference-distribution comparison. Third, five clustering algorithms are evaluated: K-Means, BIC-selected Gaussian Mixture Models (GMM), Agglomerative (Ward), DBSCAN, and Spectral Clustering (graph-based, $k$NN affinity). After preprocessing, 497 foods and 243 active nutrient features were retained. The optimal K from Silhouette was $K=7$ (score 0.2521); Gap Statistic independently confirmed $K=2$ as the simplest structure, highlighting a real tension between compact separation and granularity. The BIC-selected GMM (12 full-covariance components) reached silhouette 0.2345 (ARI 0.5822 vs K-Means); Spectral Clustering at $K=7$ achieved silhouette 0.1507 (ARI 0.5997 vs K-Means), showing that graph-based manifold capture produces partially different groupings. Three visualisations---t-SNE projection, per-cluster silhouette width chart, and cluster mean profile heatmap---further illuminate cluster geometry and feature importance at a higher level than scatter plots alone.
 \end{abstract}
 
-\begin{IEEEkeywords}
-Unsupervised learning, K-Means, Gaussian mixture model, spectral clustering, gap statistic, principal component analysis, AFCD nutrient data.
-\end{IEEEkeywords}
+\tableofcontents
+\newpage
 
 %% ===== INTRODUCTION ===== %%
 \section{Introduction}
@@ -340,8 +352,7 @@ Spectral Clustering & $K=7$, kNN(10) & 0.1507 & 0.5997 \\
 DBSCAN & 2 clusters + 11.07\% noise & 0.4222$^{\ast}$ & 0.0631 \\
 \hline
 \end{tabular}
-\\[0.5ex]
-{\footnotesize $^{\ast}$DBSCAN silhouette is computed on inlier points only, so it is not directly comparable to full-partition methods.}
+\caption*{$^{\ast}$DBSCAN silhouette is computed on inlier points only, so it is not directly comparable to full-partition methods.}
 \end{table}
 \noindent See Figure~\ref{fig:gap} for the Gap Statistic curve; Figure~\ref{fig:tsne} for the t-SNE projection; Figure~\ref{fig:sil_widths} for per-cluster silhouette widths; and Figure~\ref{fig:heatmap} for the cluster mean profile heatmap.
 
@@ -681,77 +692,58 @@ To align the final report with the COMP4702 rubric, the key evidence mapping is:
 
 \subsubsection{Preprocessing Matters Way More Than I Expected}
 
-Honestly, before starting this assignment I thought K-Means was pretty straightforward --- just pick a $K$, run the algorithm, look at the clusters. But pretty quickly I realised that most of the work was actually in getting the data ready, not in the clustering itself.
+To be honest, before starting this assignment, I thought K-Means was straightforward: choose a value of $K$, run the algorithm, and inspect the resulting clusters. I soon realized this view was overly optimistic. The most time-consuming part was preparing the data so that clustering had a fair chance to reveal meaningful structure.
 
-The biggest surprise was how badly things went when I skipped standardization. Some nutrients like vitamin A go up to 12000 IU, while protein tops out around 50 g. If you feed that directly into K-Means, the high-scale nutrients completely swamp everything else in the Euclidean distance calculation, and the low-scale ones basically become invisible. I tested this explicitly in the sensitivity analysis, and the difference was stark --- it wasn't a subtle effect.
+What surprised me most was how much performance deteriorated when standardization was skipped. Some nutritional variables, such as vitamin A, can reach 12,000 IU, while protein is typically around 50 g. If these features are fed directly into K-Means, large-scale variables dominate the Euclidean distance and small-scale variables become nearly irrelevant. I verified this explicitly in the sensitivity analysis; the impact was substantial rather than marginal.
 
-PCA was also way more important than I expected. Going in, I thought of it mostly as a compression step to make things run faster. But when I ran K-Means on all 243 active features without PCA, the silhouette dropped from 0.2521 down to 0.1404. That's a big drop, and it made the ``curse of dimensionality'' feel real and concrete rather than just a warning from a lecture. At 243 dimensions, Euclidean distance becomes much less informative, and PCA is what makes the geometry usable again.
+PCA also proved far more important than I had expected. Initially, I viewed PCA mainly as a dimensionality-reduction step for computational efficiency. However, when I ran K-Means on all 243 valid features without PCA, the silhouette score dropped from 0.2521 to 0.1404. This large decline gave me a concrete understanding of the curse of dimensionality. In a 243-dimensional space, Euclidean distances become less informative, and PCA was essential for recovering a usable geometric structure.
 
-For missing data, I first tried simple mean-style filling, but later switched to distance-weighted KNN imputation because it preserved local nutrient structure better. The broader lesson was that keeping partially observed rows while imputing carefully mattered much more than choosing a clever clustering model. Overall, I spent more time debugging preprocessing than anything else, which I hadn't anticipated.
+For missing data, I first tried simple mean imputation, then switched to distance-weighted KNN imputation because it better preserved local nutritional structure. The approach is not particularly elegant, but it performed better in practice. In the end, I spent more time debugging preprocessing than on any other part of the project, which I had not anticipated at the beginning.
 
 \subsubsection{A Silhouette of 0.24 Isn't Actually Bad}
+When I first obtained a silhouette score of 0.2521, my immediate reaction was that I might have made a mistake. Many online examples report values around 0.6 or higher, so I initially considered trying to push the score further upward.
 
-When I first got silhouette score 0.2521, I thought I'd done something wrong. Most examples online show scores of 0.6 or higher. For a while I kept trying to improve it.
+However, after comparing K-Means, GMM, Agglomerative Clustering, and DBSCAN, and examining the scatter plots, I began to think this relatively low score may simply reflect the intrinsic structure of the data. Nutritional profiles are not like clean, textbook-style separable datasets; they are more continuous and gradient-like. For instance, there is no sharp boundary between high-protein and high-carbohydrate foods; the transition is more spectral.
 
-But after comparing results across K-Means, GMM, Agglomerative, and DBSCAN, and looking at the scatter plots, I started to think the low score might just reflect the data. Food nutrient profiles aren't like toy datasets with clearly separated blobs --- they form more of a continuous gradient. There isn't a crisp boundary between ``high-protein food'' and ``high-carb food''; it's a spectrum.
+This was an important conceptual shift for me. I had previously treated the silhouette score as if it were a pass/fail threshold, assuming values below 0.5 indicated a poor result. After reviewing both visualizations and numerical outputs, I realized that this interpretation was too simplistic. If the true structure is inherently overlapping, a score around 0.24 can still be reasonable.
 
-This was a bit of a mindset shift for me. I had been treating the silhouette score as pass/fail, like if it's below 0.5 then something's wrong. But the score is really just measuring how separated the clusters are, and if the true data structure is overlapping, then a moderate score like 0.24 can still mean the clustering is doing something sensible.
-
-I think I also got confused initially about what the score for DBSCAN meant. It showed 0.4222, which looked much better, but I later realised that's computed only on the inlier points, so it's not really comparable to the others. This kind of comparison trap is easy to fall into.
+I also initially misinterpreted DBSCAN’s score. Its value of 0.4222 looked clearly higher, but I later realized this was computed only on non-noise points, so it is not directly comparable to scores from methods that label all points. This is an easy comparison trap to fall into.
 
 \subsubsection{GMM vs. K-Means: What the Lecture Actually Means in Practice}
 
-In week 3 the lecturer explained that K-Means is basically a special case of a Gaussian Mixture Model --- specifically, it's what you get when you throw away the covariance information and only keep the cluster means, using hard (winner-takes-all) assignment instead of soft probabilities. I understood that conceptually in the lecture, but it didn't really click until I ran both methods on the same data and compared the results.
+In Week 3, the lecturer explained that K-Means can be viewed as a special case of a Gaussian Mixture Model (GMM). More specifically, covariance structure is ignored, only cluster means are retained, and hard assignments replace soft probabilistic assignments. I understood this in theory, but the idea became much clearer only after running both methods on the same dataset and comparing them directly.
 
-I went in expecting the GMM to clearly win, since it's the more general model and can fit ellipsoidal cluster shapes. The data has a lot of correlated nutrient features, so overlapping Gaussians seemed like a better fit than spherical K-Means clusters. But the BIC-selected GMM (12 full-covariance components) still had a lower silhouette (0.2345) than K-Means (0.2521). 
+Initially, I expected GMM to perform better. It is a more general model and can represent elliptical clusters. Because many nutritional variables are correlated, I assumed GMM would be more appropriate than the spherical-cluster assumption of K-Means. In practice, however, this advantage did not clearly appear. The BIC-selected GMM (12 full-covariance components) still produced a lower silhouette score than K-Means: 0.2345 versus 0.2521.
 
-I think part of what happened is that after PCA, the components are already orthogonal, so the advantage of full-covariance GMM is reduced. The lecturer mentioned that K-Means uses Euclidean distance while GMM uses Mahalanobis distance under the hood --- but if PCA has already decorrelated the features, Euclidean becomes a reasonable approximation of Mahalanobis anyway. So K-Means kind of got a free benefit from the PCA step.
+One plausible reason is that PCA makes principal components orthogonal, which weakens the advantage of full-covariance GMM. As discussed in class, K-Means relies on Euclidean distance, whereas GMM is more closely related to Mahalanobis geometry through covariance modeling. Once PCA has decorrelated the features, Euclidean distance becomes a more reasonable approximation, and K-Means may gain an indirect benefit.
 
-The lecturer also pointed out in the lecture that the value of $K$ is itself a latent variable --- we don't actually know the right number of clusters. For K-Means I used silhouette to pick $K$, and for GMM I used BIC. I found it useful that these two routes came to similar conclusions about the level of structure in the data (moderate, not strong), even though they use different criteria.
+The lecturer also noted that $K$ is itself a latent quantity, so the true number of clusters is unknown. I used silhouette analysis to select $K$ for K-Means and BIC for GMM model selection. The two approaches led to broadly consistent conclusions: the data contains meaningful structure, but that structure is not especially strong.
 
 \subsubsection{Be Careful With Numbers That Look Too Good}
 
-One thing that caught me out: RobustScaler gave a silhouette of 0.7098. My first reaction was to get excited and switch to that scaler. But when I looked at what was actually happening, the high score came from the geometry being distorted in a way that made the outlier-dominated structure look artificially crisp. The clusters didn't make any more real-world sense, they just scored better on an internal metric.
+One result initially misled me: the silhouette score with RobustScaler reached 0.7098. My first reaction was excitement, and I almost switched to that scaler immediately. After closer inspection, however, I found that the high score mainly came from geometric distortion, which made outlier-driven patterns appear artificially well separated. In other words, the clusters were not necessarily more meaningful in practice; the internal metric simply looked better.
 
-This was a useful reminder. Internal clustering metrics like silhouette only measure something about the geometry of the solution --- they don't tell you if the solution actually means anything. A high silhouette can still be rubbish if you've done something weird to the data. I'm now a lot more sceptical when I see an impressive-looking number before properly checking what produced it.
+This was an important reminder. Internal clustering metrics such as silhouette describe geometric compactness and separation, but they do not by themselves guarantee practical interpretability. If preprocessing reshapes the data into an artificial geometry, a high silhouette score may be misleading. I am now much more cautious about ``too good'' numbers and try to examine the mechanism behind them before drawing conclusions.
 
 \subsubsection{How Many PCA Components Is Enough?}
 
-The sensitivity analysis on $n\_components$ was probably the most directly useful experiment I ran. I tested from 5 to 50 components and found that going lower gave better compactness on the silhouette metric itself: 5 components gave 0.3639, 20 components gave 0.2521, and by 50 components it had dropped to 0.1806.
+The sensitivity analysis on $n\_components$ was one of the most direct and useful experiments in this project. I tested 5 to 50 components and found that retaining fewer components actually improved the silhouette score: 0.3639 at 5 components, 0.2521 at 20 components, and 0.1806 at 50 components.
 
-So ``more variance retained'' and ``better clustering'' are genuinely different things, and the crossover point depends on the data. I ended up going with 20 components (67.41\% variance) as a compromise --- it wasn't the single best value on any one metric, but it performed reasonably well overall and felt justifiable. I think this is what the lecturer meant by bias-variance trade-off being a practical design decision, not just a theoretical concept.
+This suggests that ``retaining more variance'' and ``achieving better clustering'' are not equivalent objectives. The appropriate trade-off depends on the dataset. I ultimately selected 20 components (67.41\% explained variance) as a compromise: not the best under any single metric, but reasonably stable and still interpretable overall. This made the bias-variance trade-off much more concrete for me, rather than a purely theoretical idea.
 
 \subsection{Things That Were Harder Than Expected}
 
 \subsubsection{Choosing K Without a Clear Elbow}
 
-The Elbow curve was annoyingly smooth --- no obvious corner. Every textbook example I found had a sharp elbow, but my real dataset didn't cooperate. I spent way too long staring at it trying to find a bend that wasn't really there.
+The elbow curve was very flat, with no clear inflection point. Textbook examples often show a distinct elbow, but my real dataset did not. I spent longer than necessary trying to identify a bend that was not really there.
 
-In the end I just switched to using silhouette as the primary criterion and treated the elbow as background evidence. That worked fine, and K=7 came out as the silhouette winner, with K=6 close behind. In hindsight it was obvious to do this from the start, but it took me a while to let go of trying to read the elbow.
+In the end, I treated the silhouette score as the primary criterion and the elbow method as supporting evidence. This worked well: $K=7$ gave the best silhouette value, and $K=6$ was also close. In retrospect, this was a more natural decision process, though it took time to let go of forcing a visual elbow interpretation.
 
 \subsubsection{Dealing With So Much Missing Data}
 
-About 30--70\% of some nutrient columns were missing. I initially tried just dropping all rows with any missing value, and ended up losing most of the dataset (down from 2000+ to a few hundred). Dropping only rows with $>50\%$ missing, then imputing the rest with distance-weighted KNN, got me to 497 foods. That felt like a much better compromise.
+Some nutritional variables had missing-value rates of approximately 30\% to 70\%. I initially removed all rows containing missing values, but the sample size dropped from over 2,000 to only a few hundred. I then adopted a compromise strategy: remove only rows with more than 50\% missingness, and apply distance-weighted KNN imputation to the remaining data. This retained 497 food samples and was clearly more reasonable.
 
-What I hadn't thought about carefully was whether all the imputed values would cause problems. Even with KNN imputation, you're still borrowing information from neighbouring foods rather than observing the nutrient directly. I think for some specialized food items or rare micronutrients those estimates could still be wrong. I noted this as a limitation, but it was still more defensible than pushing every missing value to the global mean.
-
-\subsubsection{Getting Clusters Back Into Human Understandable Terms}
-
-All the clustering happens in PCA-reduced space, so the cluster centroids are vectors in a 20-dimensional space of principal components. This doesn't mean anything directly in terms of actual nutrients. To say something interpretable like ``cluster 3 has high fat and low carbohydrates'', I had to map the centroids back to the original 243-dimensional space and then find the nutrients that deviated most from the global mean.
-
-This worked reasonably well but it's not perfect, because the PCA step drops about 40\% of the variance. Some of what made the clusters distinct in PCA space might not be obvious in the original nutrients, and vice versa. It's a fundamental limitation of using PCA before clustering --- you gain algorithmic stability but lose some interpretability.
-
-\subsubsection{What to Do With Tiny Clusters?}
-
-Cluster 0 had only 5 foods. I wasn't sure whether to treat that as a real finding or as noise. The seed stability analysis showed some sensitivity to initialization, so I ended up treating that tiny group as a ``tentative hypothesis'' rather than a definite category --- there's plausibly something real there (an extreme nutritional niche), but with $n=5$ I wouldn't want to make strong claims.
-
-\subsection{Looking Back}
-
-If I were to do this again I'd spend more time on the exploratory analysis before rushing into clustering. I jumped into running K-Means pretty early and then had to backtrack a lot when preprocessing choices turned out to matter more than the model choice itself.
-
-I'd also want to have richer food labels to do any kind of external validation. Right now I can only check internal metrics, which tell me about geometric structure but not whether the clusters actually correspond to meaningful food categories. The ARI comparison between algorithms (K-Means vs.\ GMM around 0.58, K-Means vs.\ Agglomerative around 0.51, and K-Means vs.\ Spectral around 0.60) was probably the most informative sanity check I could do without external labels --- if several methods partially agree, at least something is there.
-
-One thing I genuinely hadn't expected: the lecturer mentioned in class that evaluating clustering by using a classification dataset with $K$ set equal to the number of known classes is actually a bad idea in general, because classes don't have to be geometrically separable for classifiers to work well. But if you try to cluster that data, you might not recover those classes at all. I kept thinking about this during the analysis --- I was wary of treating cluster numbers as ``the right answer'' just because they corresponded to something numerically convenient.
+That said, imputed values can still be uncertain. Even with KNN imputation, missing nutrients are inferred from neighboring foods rather than directly observed. For atypical foods or rare micronutrients, these estimates may still be inaccurate. I noted this limitation explicitly, but compared with simple global-mean imputation, this approach is more defensible.
 
 %% ===== APPENDIX ===== %%
 \appendix
@@ -841,23 +833,33 @@ write_csv('cluster_top_features.csv', cluster_feature_profiles)
 
 \section{References}
 
-\begin{flushleft}
-Food Standards Australia New Zealand. (n.d.). \textit{Australian Food Composition Database (AFCD), Release 3}. https://www.foodstandards.gov.au/
+\begin{thebibliography}{99}
 
-Harris, C. R., Millman, K. J., van der Walt, S. J., Gommers, R., Virtanen, P., Cournapeau, D., Wieser, E., Taylor, J., Berg, S., Smith, N. J., Kern, R., Picus, M., Hoyer, S., van Kerkwijk, M. H., Brett, M., Haldane, A., Del R\'{\i}o, J. F., Wiebe, M., Peterson, P., ... Oliphant, T. E. (2020). Array programming with NumPy. \textit{Nature}, \textit{585}(7825), 357--362. https://doi.org/10.1038/s41586-020-2649-2
+\bibitem{afcd}
+Food Standards Australia New Zealand, ``Australian Food Composition Database (AFCD), Release 3,'' [Online]. Available: \url{https://www.foodstandards.gov.au/}. [Accessed: May 27, 2026].
 
-Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. \textit{Computing in Science \& Engineering}, \textit{9}(3), 90--95. https://doi.org/10.1109/MCSE.2007.55
+\bibitem{numpy}
+C. R. Harris \textit{et al.}, ``Array programming with NumPy,'' \textit{Nature}, vol. 585, no. 7825, pp. 357--362, 2020, doi: 10.1038/s41586-020-2649-2.
 
-McKinney, W. (2010). Data structures for statistical computing in Python. In \textit{Proceedings of the 9th Python in Science Conference} (pp. 56--61). https://doi.org/10.25080/Majora-92bf1922-00a
+\bibitem{matplotlib}
+J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \textit{Computing in Science \& Engineering}, vol. 9, no. 3, pp. 90--95, 2007, doi: 10.1109/MCSE.2007.55.
 
-Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., \& Duchesnay, E. (2011). Scikit-learn: Machine learning in Python. \textit{Journal of Machine Learning Research}, \textit{12}, 2825--2830. https://jmlr.org/papers/v12/pedregosa11a.html
+\bibitem{pandas}
+W. McKinney, ``Data structures for statistical computing in Python,'' in \textit{Proc. 9th Python in Science Conf.}, 2010, pp. 56--61, doi: 10.25080/Majora-92bf1922-00a.
 
-Tibshirani, R., Walther, G., \& Hastie, T. (2001). Estimating the number of clusters in a data set via the gap statistic. \textit{Journal of the Royal Statistical Society: Series B (Statistical Methodology)}, \textit{63}(2), 411--423. https://doi.org/10.1111/1467-9868.00293
+\bibitem{sklearn}
+F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011. [Online]. Available: \url{https://jmlr.org/papers/v12/pedregosa11a.html}
 
-The University of Queensland. (2026). \textit{COMP4702 Machine Learning lecture notes: Unsupervised learning and dimensionality reduction} [Course materials].
+\bibitem{gap}
+R. Tibshirani, G. Walther, and T. Hastie, ``Estimating the number of clusters in a data set via the gap statistic,'' \textit{Journal of the Royal Statistical Society: Series B (Statistical Methodology)}, vol. 63, no. 2, pp. 411--423, 2001, doi: 10.1111/1467-9868.00293.
 
-Waskom, M. L. (2021). seaborn: Statistical data visualization. \textit{Journal of Open Source Software}, \textit{6}(60), 3021. https://doi.org/10.21105/joss.03021
-\end{flushleft}
+\bibitem{uqnotes}
+The University of Queensland, ``COMP4702 Machine Learning lecture notes: Unsupervised learning and dimensionality reduction,'' course materials, 2026.
+
+\bibitem{seaborn}
+M. L. Waskom, ``seaborn: Statistical data visualization,'' \textit{Journal of Open Source Software}, vol. 6, no. 60, p. 3021, 2021, doi: 10.21105/joss.03021.
+
+\end{thebibliography}
 
 \section{Use of Generative AI and Personal Code}
 
