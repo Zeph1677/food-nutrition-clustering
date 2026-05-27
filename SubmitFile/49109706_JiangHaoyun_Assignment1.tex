@@ -1,4 +1,4 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[conference]{IEEEtran}
 
 %% PREAMBLE: Machine Learning Assignment Report %%
 %=================================================
@@ -7,40 +7,28 @@
 \newcommand*\Session{Semester 1, 2026} 
 \newcommand*\Title{Assignment 1 Report}
 
-\title{\CourseCode\ \CourseName\ (\Session) \\[0.5cm]
-\large \Title}
-\author{Haoyun Jiang \\ Student ID: 49109706 \\ \texttt{haoyun.jiang@student.uq.edu.au}}
-\date{\today}
+\title{\CourseCode\ \CourseName\ (\Session): \\ \Title}
+\author{%
+\IEEEauthorblockN{Haoyun Jiang}
+\IEEEauthorblockA{Student ID: 49109706 \\
+\texttt{haoyun.jiang@student.uq.edu.au}}
+}
 
-\usepackage{graphicx,amssymb,caption,amsmath,fancyhdr,lastpage,booktabs}
+\usepackage{graphicx,amssymb,amsmath,booktabs}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
-\renewcommand{\familydefault}{\sfdefault}
-\usepackage{geometry}
-\geometry{margin=20mm, top=25mm, bottom=25mm}
-\usepackage{setspace}
-\onehalfspacing
-
-% Header and Footer
-\pagestyle{fancy}
-\setlength{\headheight}{14pt}
-\lhead{\CourseCode\ \CourseName}
-\rhead{\Title}
-\cfoot{Page \thepage\ of \pageref{LastPage}}
-\renewcommand{\headrulewidth}{0.4pt}
-\renewcommand{\footrulewidth}{0.4pt}
 
 \begin{document}
 
 \maketitle
-\vspace{0.3cm}
 
 \begin{abstract}
 This report develops a rigorous unsupervised workflow for the AFCD Release 3 nutrient dataset, upgrading three methodological dimensions beyond a standard K-Means baseline. First, missing values are imputed via KNN Imputation ($k=5$, distance-weighted) rather than column means, preserving local nutrient co-variation. Second, K selection uses the Gap Statistic (Tibshirani et al., 2001) in addition to Silhouette and Elbow evidence, providing a principled reference-distribution comparison. Third, five clustering algorithms are evaluated: K-Means, BIC-selected Gaussian Mixture Models (GMM), Agglomerative (Ward), DBSCAN, and Spectral Clustering (graph-based, $k$NN affinity). After preprocessing, 497 foods and 243 active nutrient features were retained. The optimal K from Silhouette was $K=7$ (score 0.2521); Gap Statistic independently confirmed $K=2$ as the simplest structure, highlighting a real tension between compact separation and granularity. The BIC-selected GMM (12 full-covariance components) reached silhouette 0.2345 (ARI 0.5822 vs K-Means); Spectral Clustering at $K=7$ achieved silhouette 0.1507 (ARI 0.5997 vs K-Means), showing that graph-based manifold capture produces partially different groupings. Three visualisations---t-SNE projection, per-cluster silhouette width chart, and cluster mean profile heatmap---further illuminate cluster geometry and feature importance at a higher level than scatter plots alone.
 \end{abstract}
 
-\tableofcontents
-\newpage
+\begin{IEEEkeywords}
+Unsupervised learning, K-Means, Gaussian mixture model, spectral clustering, gap statistic, principal component analysis, AFCD nutrient data.
+\end{IEEEkeywords}
 
 %% ===== INTRODUCTION ===== %%
 \section{Introduction}
@@ -352,7 +340,8 @@ Spectral Clustering & $K=7$, kNN(10) & 0.1507 & 0.5997 \\
 DBSCAN & 2 clusters + 11.07\% noise & 0.4222$^{\ast}$ & 0.0631 \\
 \hline
 \end{tabular}
-\caption*{$^{\ast}$DBSCAN silhouette is computed on inlier points only, so it is not directly comparable to full-partition methods.}
+\\[0.5ex]
+{\footnotesize $^{\ast}$DBSCAN silhouette is computed on inlier points only, so it is not directly comparable to full-partition methods.}
 \end{table}
 \noindent See Figure~\ref{fig:gap} for the Gap Statistic curve; Figure~\ref{fig:tsne} for the t-SNE projection; Figure~\ref{fig:sil_widths} for per-cluster silhouette widths; and Figure~\ref{fig:heatmap} for the cluster mean profile heatmap.
 
