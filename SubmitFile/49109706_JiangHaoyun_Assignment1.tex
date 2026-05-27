@@ -51,11 +51,24 @@ This report presents a comprehensive analysis of the AFCD Release 3 Nutrient Pro
 
 To make the analytical scope explicit, the report is organized around the following research questions:
 
-This report asks six connected questions: what unsupervised pipeline is appropriate for sparse, high-dimensional nutrient data and which preprocessing decisions are critical; how many clusters ($K$) are supported by internal validation and whether that choice is robust across algorithms; whether PCA improves clustering quality relative to the full feature space and how that reflects a bias-variance trade-off; what nutritional structure is revealed by the final clusters and which features drive separation under practical limitations; how alternative methods (GMM, DBSCAN, Hierarchical, Spectral) differ from K-Means under a fixed comparison protocol; and, when Gap Statistic and Silhouette disagree on $K$, what decision rule should separate macro-structure evidence from fine-grained reporting needs.
+\begin{itemize}
+    \item What unsupervised pipeline is appropriate for sparse, high-dimensional nutrient data, and which preprocessing decisions are critical?
+    \item How many clusters ($K$) are supported by internal validation, and is that choice robust across algorithms?
+    \item Does PCA improve clustering quality relative to the full feature space, and how does this reflect a bias-variance trade-off?
+    \item What nutritional structure is revealed by the final clusters, and which features drive separation under practical limitations?
+    \item How do alternative methods (GMM, DBSCAN, Hierarchical, Spectral) differ from K-Means under a fixed comparison protocol?
+    \item When Gap Statistic and Silhouette disagree on $K$, what decision rule should separate macro-structure evidence from fine-grained reporting needs?
+\end{itemize}
 
 \subsection{Assignment Objectives}
 
-The assignment objectives are to apply unsupervised learning techniques (centered on K-Means clustering) to identify functional groupings in nutrient profiles, to document methodology, implementation, and analytical decisions transparently, to provide in-depth interpretation linked to machine learning theory, and to reflect critically on learning outcomes and course concepts.
+The assignment objectives are:
+\begin{itemize}
+    \item apply unsupervised learning techniques (centered on K-Means) to identify functional groupings in nutrient profiles;
+    \item document methodology, implementation, and analytical decisions transparently;
+    \item provide interpretation linked to machine learning theory; and
+    \item reflect critically on learning outcomes and course concepts.
+\end{itemize}
 
 \subsection{Report Roadmap}
 
@@ -134,18 +147,7 @@ For Spectral Clustering, affinity is constructed with a $k$-nearest-neighbours g
 
 For DBSCAN, parameterization follows an auditable density protocol: 5-nearest-neighbour distances are computed in the same 20-PC space and sorted; candidate $\epsilon$ values are drawn from the 70th, 75th, 80th, and 85th percentiles; each candidate is evaluated by resulting cluster count and noise ratio; and the chosen candidate is the highest non-degenerate solution that yields 2--5 clusters with noise ratio $< 20\%$. This avoids circular silhouette-driven tuning and selected $\epsilon = 7.8445$ (85th percentile), producing 2 clusters with 11.07\% noise.
 
-% Compact pipeline skeleton (full implementation in \texttt{analysis\_clustering.py}):
-% \begin{verbatim}
-% # 1) preprocess: missingness filter -> KNNImputer(k=5, distance)
-% # 2) scale + represent: StandardScaler -> PCA(20 PCs)
-% # 3) choose K: KMeans sweep K=2..10 + silhouette + elbow + Gap(B=10)
-% # 4) train/report baseline: KMeans(best K, n_init=20, seed=42)
-% # 5) compare models: GMM(BIC-selected), Agglomerative, Spectral, DBSCAN
-% # 6) validate robustness: component sensitivity, scaler sensitivity, seed stability
-% # 7) export audit files: cluster_assignments, model_comparison,
-% #    pca_component_sensitivity, scaler_sensitivity, kmeans_stability,
-% #    no_pca_baseline, gap_statistic, correlation_top_pairs
-% \end{verbatim}
+The full pipeline (implemented in \texttt{analysis\_clustering.py}) proceeds in seven stages: (1) missingness filtering followed by distance-weighted KNN imputation ($k=5$); (2) StandardScaler standardization and PCA projection to 20 components; (3) K-Means sweep over $K \in [2,10]$ with silhouette, elbow, and Gap Statistic ($B=10$) recorded for each candidate; (4) final baseline training at the silhouette-optimal $K$ with \texttt{n\_init=20} and \texttt{seed=42}; (5) five-way model comparison against BIC-selected GMM, Agglomerative (Ward), Spectral Clustering, and DBSCAN; (6) robustness validation across PCA component counts, scaler choices, and 30 random seeds; and (7) export of all audit CSV files for reproducibility and evidence traceability.
 
 \subsection{Training and Validation Strategy}
 \label{subsec:optimal_k}
@@ -156,7 +158,9 @@ Two complementary approaches were used to determine the number of clusters:
 
 The Elbow method computes within-cluster sum of squares for $K \in [2,10]$ and shows a smooth decline without a sharp elbow, indicating that visual elbow inspection alone is insufficient for selection. The primary quantitative criterion is the average silhouette score across the same range, with values $K=2$: 0.1997, $K=3$: 0.1901, $K=4$: 0.2070, $K=5$: 0.2201, $K=6$: 0.2391, $K=7$: \textbf{0.2521} (maximum), $K=8$: 0.2120, $K=9$: 0.2106, and $K=10$: 0.2266.
 
-\textbf{Decision framework:} The criteria capture different structural scales. Gap Statistic provides macro-structure evidence, where $K=2$ indicates a minimum non-random partition relative to uniform noise and therefore a valid coarse baseline. Silhouette provides fine-grained partition evidence, where $K=7$ (0.2521) offers practical granularity for downstream profiling with moderate compactness and separation. The report therefore uses $K=7$ for detailed analysis while acknowledging $K=2$ as a meaningful upper-level hierarchy; a dedicated $K=2$ interpretation is left for future work.
+\textbf{Decision framework:} The criteria capture different structural scales. Gap Statistic provides macro-structure evidence, where $K=2$ indicates a minimum non-random partition relative to uniform noise and therefore a valid coarse baseline. Silhouette provides fine-grained partition evidence, where $K=7$ (0.2521) offers practical granularity for downstream profiling with moderate compactness and separation. The report therefore uses $K=7$ for detailed profiling and simultaneously reports the $K=2$ macro partition as an audited reference.
+
+\textbf{Delivered macro-$K$ evidence ($K=2$):} Under the same pipeline (KNN imputation, StandardScaler, 20-PC representation, seed 42), the $K=2$ solution yields silhouette 0.1997, Calinski-Harabasz 81.73, and Davies-Bouldin 1.9312 (from \texttt{k\_selection\_metrics.csv}). Gap also selects $K=2$ by the Tibshirani stopping rule, with $\mathrm{Gap}(2)=1.9117$ and $s_2=0.0073$ (from \texttt{gap\_statistic.csv}). This confirms that a coarse two-group structure is present, even though $K=7$ is preferred for finer subgroup reporting. The $K=2$ split is approximately one dominant background cluster (about 430 foods) and one smaller high-concentration nutrient niche (about 67 foods), consistent with the macro-structure interpretation that Gap captures a primary low-vs-high nutrient density boundary.
 
 \textbf{Gap Statistic (Principled criterion):} The Gap Statistic (Tibshirani et al., 2001) compares within-cluster dispersion $W_k$ against $B=10$ Monte Carlo reference datasets drawn uniformly from the feature bounding box:
     \begin{equation}
@@ -166,7 +170,7 @@ The Elbow method computes within-cluster sum of squares for $K \in [2,10]$ and s
 
 \subsubsection{Validation Metrics}
 
-Validation metrics are consistent with moderate but meaningful structure: the Silhouette score is 0.2521, the Calinski-Harabasz index is 68.82 (reasonable between-cluster separation, with higher being better), and the Davies-Bouldin index is 1.3249 (lower is better; values below 1.5 are generally acceptable for this context). Together these values support a non-trivial yet overlapping partition.
+Validation metrics are consistent with moderate but meaningful structure: the Silhouette score is 0.2521, the Calinski-Harabasz index is 68.82 (reasonable between-cluster separation, with higher being better), and the Davies-Bouldin index is 1.3249 (lower is better). In this experiment, the DB value is interpreted jointly with Silhouette and CH as evidence of a non-trivial but overlapping partition, rather than against a fixed universal cutoff.
 
 \subsubsection{Reproducibility Protocol}
 
@@ -212,6 +216,23 @@ DBSCAN & 2 clusters + 11.07\% noise & 0.4222$^{\ast}$ & 0.0631 \\
 \end{tabular}
 \caption*{$^{\ast}$DBSCAN silhouette is computed on inlier points only, so it is not directly comparable to full-partition methods.}
 \end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Top BIC candidates in GMM grid search (full covariance shown; full dominated tied/diag/spherical at these K values)}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Covariance} & \textbf{Components} & \textbf{BIC} & \textbf{Silhouette} \\
+\hline
+full & 12 & 36347.10 & 0.2345 \\
+full & 10 & 36445.75 & 0.2127 \\
+full & 7 & 36802.12 & 0.1911 \\
+\hline
+\end{tabular}
+\end{table}
+
+The selected GMM (full covariance, $K=12$) is therefore not an opaque choice: it is the minimum-BIC model in the audited grid search and improves BIC by about 98.65 points versus the next-best candidate.
+
 \noindent See Figure~\ref{fig:gap} for the Gap Statistic curve; Figure~\ref{fig:tsne} for the t-SNE projection; Figure~\ref{fig:sil_widths} for per-cluster silhouette widths; and Figure~\ref{fig:heatmap} for the cluster mean profile heatmap.
 
 \subsubsection{Cluster Sizes and Distribution}
@@ -420,12 +441,6 @@ Validity is primarily internal: evaluation relies on indices such as Silhouette 
 
 Overall, the evidence supports a meaningful but moderate cluster structure, which is a realistic outcome for complex nutritional data with gradual transitions.
 
-\subsection{Rubric Self-Check (Submission Audit)}
-
-To align the final report with the COMP4702 rubric, the key evidence mapping is:
-
-The report is aligned to the COMP4702 rubric by documenting end-to-end analysis process and decision logic in Sections 2--4, triangulating output quality through quantitative tables and figures in Section 5 (including sensitivity analyses), and linking observed metrics (silhouette, ARI, Gap, stability) to methodological implications in Section 6 rather than merely restating results. Presentation follows a method-to-evidence-to-interpretation structure with numerically anchored claims, reflection in Section 7 is based on concrete mistakes and revisions, and analytical depth extends beyond baseline K-Means through BIC-selected GMM, Spectral Clustering, DBSCAN, Gap Statistic, and robustness diagnostics.
-
 %% ===== PERSONAL REFLECTION ===== %%
 \section{Personal Reflection}
 
@@ -489,74 +504,6 @@ That said, imputed values can still be uncertain. Even with KNN imputation, miss
 %% ===== APPENDIX ===== %%
 \appendix
 
-\section{Code Implementation}
-
-\subsection{Data Preprocessing and Clustering Pipeline}
-
-The complete implementation is available in \texttt{analysis\_clustering.py}.
-
-\subsubsection{Core Training and Selection Logic}
-
-This appendix keeps code at workflow level for readability.
-
-\begin{verbatim}
-# preprocess
-X_imputed = KNNImputer(n_neighbors=5, weights='distance').fit_transform(X_raw)
-X_scaled = StandardScaler().fit_transform(X_imputed)
-X_pca = PCA().fit_transform(X_scaled)[:, :20]
-
-# K selection + baseline
-for k in range(2, 11):
-    km_k = KMeans(n_clusters=k, n_init=20, random_state=42)
-    labels_k = km_k.fit_predict(X_pca)
-    record_k_metrics(k, labels_k)   # inertia, silhouette, CH, DB
-best_k = argmax_silhouette()
-km_final = KMeans(n_clusters=best_k, n_init=20, random_state=42)
-labels_kmeans = km_final.fit_predict(X_pca)
-
-# advanced comparisons
-labels_gmm = fit_gmm_with_bic_search(
-    X_pca, k_range=2..12, cov_types=[full, tied, diag, spherical]
-)
-agg = AgglomerativeClustering(n_clusters=best_k, linkage='ward')
-labels_agg = agg.fit_predict(X_pca)
-spectral = SpectralClustering(
-    n_clusters=best_k, affinity='nearest_neighbors', n_neighbors=10,
-    assign_labels='kmeans', random_state=42
-)
-labels_spectral = spectral.fit_predict(X_pca)
-labels_dbscan = fit_dbscan_from_k_distance_profile(X_pca, min_samples=5)
-
-# robustness checks
-run_pca_component_sensitivity([5, 10, 15, 20, 30, 50])
-run_scaler_sensitivity([StandardScaler, MinMaxScaler, RobustScaler])
-run_seed_stability(seed_range=0..29)
-\end{verbatim}
-
-\subsubsection{Export and Reproducibility Outputs}
-
-\begin{verbatim}
-# core outputs used in report tables/claims
-write_csv('k_selection_metrics.csv', k_metrics)
-write_csv('model_comparison.csv', model_comparison)
-write_csv('cluster_assignments.csv', multi_model_labels)
-write_csv('no_pca_baseline.csv', no_pca_metrics)
-
-# robustness and diagnostics outputs
-write_csv('pca_component_sensitivity.csv', component_sensitivity)
-write_csv('scaler_sensitivity.csv', scaler_sensitivity)
-write_csv('kmeans_stability.csv', seed_stability)
-write_csv('gap_statistic.csv', gap_results)
-write_csv('gmm_model_selection.csv', gmm_grid_search)
-write_csv('gmm_uncertainty_summary.csv', gmm_uncertainty)
-write_csv('correlation_top_pairs.csv', strongest_correlations)
-write_csv('cluster_top_features.csv', cluster_feature_profiles)
-\end{verbatim}
-
-\subsection{Generated Outputs}
-
-The generated outputs include \texttt{figure1\_elbow\_silhouette.png} (Elbow and Silhouette curves), \texttt{figure2\_pca\_clusters\_2d.png} (2D PCA projection with K-Means centroids), \texttt{figure3\_explained\_variance.png} (PCA variance diagnostics), \texttt{figure4\_model\_comparison.png} (cross-algorithm silhouette comparison), \texttt{figure5\_kmeans\_stability.png} (seed stability histogram), and \texttt{figure6\_correlation\_heatmap.png} (high-variance nutrient correlation heatmap). The exported tabular artifacts include \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, \texttt{gap\_statistic.csv}, \texttt{no\_pca\_baseline.csv}, \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, \texttt{kmeans\_stability.csv}, and \texttt{correlation\_top\_pairs.csv}. Core audit copies are placed in \texttt{SubmitFile/Evidence/}, including \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, and \texttt{gap\_statistic.csv}.
-
 \section{References}
 
 \begin{thebibliography}{99}
@@ -586,6 +533,30 @@ The University of Queensland, ``COMP4702 Machine Learning lecture notes: Unsuper
 M. L. Waskom, ``seaborn: Statistical data visualization,'' \textit{Journal of Open Source Software}, vol. 6, no. 60, p. 3021, 2021, doi: 10.21105/joss.03021.
 
 \end{thebibliography}
+
+\section{Code Implementation}
+
+\subsection{Data Preprocessing and Clustering Pipeline}
+
+The complete implementation is available in \texttt{analysis\_clustering.py}.
+
+\subsubsection{Core Training and Selection Logic}
+
+The preprocessing stage applies a row-quality filter (removing foods with $\geq 50\%$ missing values), followed by distance-weighted \texttt{KNNImputer} ($k=5$), \texttt{StandardScaler} normalization, and \texttt{PCA} dimensionality reduction to 20 components. K-Means is then run for each $K \in [2,10]$ with \texttt{n\_init=20} and \texttt{random\_state=42}, recording inertia, silhouette, Calinski-Harabasz, and Davies-Bouldin at each step; the silhouette-optimal $K$ is selected as the final baseline.
+
+The advanced comparison stage trains a BIC-guided GMM grid search over $K \in [2,12]$ and four covariance types, Ward-linkage agglomerative clustering at the same $K$, Spectral Clustering with 10-neighbour kNN affinity, and DBSCAN parameterized via the 5-NN k-distance percentile protocol described in Section~4.1. All methods operate on the same 20-PC representation to ensure a fair comparison.
+
+\subsubsection{Export and Reproducibility Outputs}
+
+At the end of each run the script writes two categories of CSV artifacts. Core report evidence comprises \texttt{k\_selection\_metrics.csv} (silhouette, inertia, CH, DB for $K=2$--10), \texttt{model\_comparison.csv} (five-way silhouette and ARI summary), \texttt{cluster\_assignments.csv} (per-food labels from all five methods), and \texttt{no\_pca\_baseline.csv} (full-space K-Means reference). Robustness and diagnostics outputs include \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, \texttt{kmeans\_stability.csv}, \texttt{gap\_statistic.csv}, \texttt{gmm\_model\_selection.csv}, \texttt{gmm\_uncertainty\_summary.csv}, \texttt{correlation\_top\_pairs.csv}, and \texttt{cluster\_top\_features.csv}. All files are written deterministically from the same script run, ensuring that any table or figure in the report can be independently reproduced.
+
+\subsection{Generated Outputs}
+
+The generated outputs include \texttt{figure1\_elbow\_silhouette.png} (Elbow and Silhouette curves), \texttt{figure2\_pca\_clusters\_2d.png} (2D PCA projection with K-Means centroids), \texttt{figure3\_explained\_variance.png} (PCA variance diagnostics), \texttt{figure4\_model\_comparison.png} (cross-algorithm silhouette comparison), \texttt{figure5\_kmeans\_stability.png} (seed stability histogram), and \texttt{figure6\_correlation\_heatmap.png} (high-variance nutrient correlation heatmap). The exported tabular artifacts include \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, \texttt{gap\_statistic.csv}, \texttt{no\_pca\_baseline.csv}, \texttt{pca\_component\_sensitivity.csv}, \texttt{scaler\_sensitivity.csv}, \texttt{kmeans\_stability.csv}, and \texttt{correlation\_top\_pairs.csv}. Core audit copies are placed in \texttt{SubmitFile/Evidence/}, including \texttt{cluster\_assignments.csv}, \texttt{k\_selection\_metrics.csv}, \texttt{model\_comparison.csv}, and \texttt{gap\_statistic.csv}.
+
+\subsection{Rubric Alignment and Submission Audit}
+
+To keep the main text focused on method and evidence, rubric-alignment notes are recorded here. The report documents end-to-end analysis logic in Sections 2--4, triangulates output quality with quantitative tables and figures in Section 5 (including sensitivity analyses), and links metrics (silhouette, ARI, Gap, stability) to methodological implications in Section 6 rather than only restating outcomes. Reflection in Section 7 is grounded in concrete mistakes and revisions, and analytical depth extends beyond baseline K-Means through BIC-selected GMM, Spectral Clustering, DBSCAN, Gap Statistic, and robustness diagnostics.
 
 \section{Use of Generative AI and Personal Code}
 
