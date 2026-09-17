@@ -2,6 +2,9 @@
 #Template for AL projects for Dynamics 365 Business Central
 #launch.json folder
 .vscode/
+__pycache__/
+*.py[cod]
+.venv/
 #Cache folder
 .alcache/
 #Symbols folder
@@ -21,17 +24,17 @@ rad.json
 #Test results file
 TestResults.xml
 
-SubmitFile/*
-!SubmitFile/49109706_JiangHaoyun_Assignment1.tex
-!SubmitFile/Personal Reflection/
-SubmitFile/Personal Reflection/*
-!SubmitFile/Personal Reflection/PR.tex
-!SubmitFile/Personal Reflection/GPT*
-!SubmitFile/Personal Reflection/*.md
-!SubmitFile/Personal Reflection/*.docx
+COMP4702-A1-food-nutrition-clustering/SubmitFile/*
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/49109706_JiangHaoyun_Assignment1.tex
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/
+COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/*
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/PR.tex
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/GPT*
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/*.md
+!COMP4702-A1-food-nutrition-clustering/SubmitFile/Personal Reflection/*.docx
 
 
-AssFile/Edstem_quote.md
-/LecTranscript/*
+COMP4702-A1-food-nutrition-clustering/AssFile/Edstem_quote.md
+COMP4702-A1-food-nutrition-clustering/LecTranscript/*
 
 note_COMP4702*
